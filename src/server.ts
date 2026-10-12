@@ -1,22 +1,31 @@
-import 'dotenv/config';
-import app from './app';
-import query from './config/db.config'
+import "dotenv/config";
+import { env } from "@/config/env";
+import { prisma } from "@/lib/prisma";
+import { createApp } from "./app";
 
-const PORT = process.env.PORT || 3000;
+const app = createApp();
 
 const startServer = async () => {
-    try {
-        // Verify database connection before starting the server
-        const res = await query('SELECT NOW()');
-        console.log(`Database connected successfully at ${res.rows[0].now}`);
+  try {
+    // Verify the database connection before starting the server
+    const rows = await prisma.$queryRaw<{ now: Date }[]>`SELECT NOW() AS now`;
+    console.log(`Database connected successfully at ${rows[0]?.now.toISOString()}`);
 
-        app.listen(PORT, () => {
-            console.log(`Server is running on http://localhost:${PORT}`);
-        });
-    } catch (error) {
-        console.error('Failed to connect to the database or start server:', error);
-        process.exit(1);
-    }
+    const server = app.listen(env.PORT, () => {
+      console.log(`Server is running on http://localhost:${env.PORT}`);
+    });
+
+    const shutdown = async () => {
+      server.close();
+      await prisma.$disconnect();
+      process.exit(0);
+    };
+    process.on("SIGINT", shutdown);
+    process.on("SIGTERM", shutdown);
+  } catch (error) {
+    console.error("Failed to connect to the database or start server:", error);
+    process.exit(1);
+  }
 };
 
 startServer();

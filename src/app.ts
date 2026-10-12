@@ -1,36 +1,33 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors'
+import helmet from "helmet";
+import morgan from "morgan";
 import cookieParser from 'cookie-parser'
+import { env } from "@/config/env";
+import { notFound } from "@/middleware/notFound";
+import { errorHandler } from "@/middleware/errorHandler";
+import authRoutes from "@/modules/auth/auth.routes";
 
-const app = express();
+export function createApp() {
+    const app = express();
+    app.use(helmet());
+    app.use(
+        cors({
+            origin: env.CORS_ORIGIN,
+            credentials: true,
+        })
+    );
+    app.use(express.json());
+    app.use(cookieParser());
+    app.use(morgan(env.NODE_ENV === "development" ? "dev" : "combined"));
 
-const corsOptions = {
-    origin: ['http://localhost:5173'],
-    credentials: true
-};
-app.use(cors(corsOptions));
+    // Unauthenticated health check
+    app.get("/health", (_req: Request, res: Response) => {
+        res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+    });
+    app.use("/api/auth", authRoutes);
+    app.use(notFound);
+    app.use(errorHandler);
 
-// Middleware to parse JSON bodies
-app.use(express.json());
-// Middleware to parse URL-encoded bodies
-app.use(express.urlencoded({ extended: true }));
-
-// Middleware to populates req.cookies
-app.use(cookieParser());
-
-app.get('/health', (req: Request, res: Response) => {
-    res.status(200).json({ status: 'ok', message: 'Server is healthy' });
-});
-
-// Global 404 handler
-app.use((req: Request, res: Response, next: NextFunction) => {
-    res.status(404).json({ error: 'Endpoint not found' });
-});
-
-// Global Error handler
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
-    console.error(err.stack);
-    res.status(500).json({ error: 'Internal Server Error' });
-});
-
-export default app;
+    return app;
+}
