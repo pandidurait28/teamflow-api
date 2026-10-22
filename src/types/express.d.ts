@@ -1,4 +1,6 @@
 
+import { WorkspaceRole } from "@/generated/prisma/client";
+
 declare global {
   namespace Express {
     interface Request {
@@ -7,6 +9,8 @@ declare global {
         userId: string;
         jti: string;
       };
+      /** Set by middleware/requireRole.ts after resolving the caller's workspace role. */
+      workspaceRole?: WorkspaceRole;
     }
   }
 }

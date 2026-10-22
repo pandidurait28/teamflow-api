@@ -7,6 +7,8 @@ import { env } from "@/config/env";
 import { notFound } from "@/middleware/notFound";
 import { errorHandler } from "@/middleware/errorHandler";
 import authRoutes from "@/modules/auth/auth.routes";
+import workspaceRoutes from "@/modules/workspace/workspace.routes";
+
 
 export function createApp() {
     const app = express();
@@ -26,6 +28,8 @@ export function createApp() {
         res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
     });
     app.use("/api/auth", authRoutes);
+    app.use("/api/workspaces", workspaceRoutes);
+
     app.use(notFound);
     app.use(errorHandler);
 

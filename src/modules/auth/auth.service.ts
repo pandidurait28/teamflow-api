@@ -317,9 +317,42 @@ export async function resetPassword(rawToken: string, newPassword: string) {
 }
 
 export async function getMe(userId: string) {
-  const user = await prisma.user.findUnique({ where: { userId } });
-  if (!user || !user.isActive) throw ApiError.unauthorized("UNAUTHORIZED", "Account not found");
-  return toPublicUser(user);
+  const user = await prisma.user.findUnique({
+    where: { userId },
+    include: {
+      workspaceMemberships: {
+        select: {
+          role: true,
+          joinedAt: true,
+          workspace: {
+            select: {
+              workspaceId: true,
+              name: true,
+              slug: true,
+              logoUrl: true,
+              timezone: true,
+              ownerId: true,
+            },
+          },
+        },
+        orderBy: { joinedAt: "asc" },
+      },
+    },
+  });
+
+  if (!user || !user.isActive) {
+    throw ApiError.unauthorized("UNAUTHORIZED", "Account not found");
+  }
+
+  const { passwordHash: _passwordHash, workspaceMemberships, ...publicUser } = user;
+
+  const memberships = workspaceMemberships.map(({ workspace, role, joinedAt }) => ({
+    ...workspace,
+    role,
+    joinedAt,
+  }));
+
+  return { ...publicUser, memberships };
 }
 
 
