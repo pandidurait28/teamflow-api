@@ -3,10 +3,25 @@ import { ZodTypeAny } from "zod";
 
 type ValidationTarget = "body" | "query" | "params";
 
-// Overload 1: existing single-schema usage (validate(schema, target?))
+// express 5 made req.query a getter, direct assign won't work
+// so we use defineProperty to override it
+function setParsed(req: Request, target: ValidationTarget, value: unknown) {
+  if (target === "query") {
+    Object.defineProperty(req, "query", {
+      value,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
+    return;
+  }
+  req[target] = value as never;
+}
+
+// Overload 1: single schema, pass target if needed (defaults to body)
 export function validate(schema: ZodTypeAny, target?: ValidationTarget): (req: Request, res: Response, next: NextFunction) => void;
 
-// Overload 2: multi-target object usage (validate({ body, params, query }))
+// Overload 2: pass object with body/params/query keys to validate multiple at once
 export function validate(schemas: Partial<Record<ValidationTarget, ZodTypeAny>>): (req: Request, res: Response, next: NextFunction) => void;
 
 export function validate(
@@ -14,21 +29,21 @@ export function validate(
   target: ValidationTarget = "body"
 ) {
   return (req: Request, _res: Response, next: NextFunction) => {
-    // Multi-target object form
+    // if it's a plain object (not a zod schema), treat as multi-target map
     if (
       schemaOrMap !== null &&
       typeof schemaOrMap === "object" &&
       !("parse" in schemaOrMap)
     ) {
       const map = schemaOrMap as Partial<Record<ValidationTarget, ZodTypeAny>>;
-      if (map.params) req.params = map.params.parse(req.params) as Record<string, string>;
-      if (map.query) req.query = map.query.parse(req.query) as Record<string, string>;
-      if (map.body) req.body = map.body.parse(req.body);
+      if (map.params) setParsed(req, "params", map.params.parse(req.params));
+      if (map.query) setParsed(req, "query", map.query.parse(req.query));
+      if (map.body) setParsed(req, "body", map.body.parse(req.body));
       return next();
     }
 
-    // Single-schema form (original behaviour)
-    req[target] = (schemaOrMap as ZodTypeAny).parse(req[target]);
+    // normal single schema path
+    setParsed(req, target, (schemaOrMap as ZodTypeAny).parse(req[target]));
     next();
   };
 }

@@ -8,7 +8,7 @@ import { notFound } from "@/middleware/notFound";
 import { errorHandler } from "@/middleware/errorHandler";
 import authRoutes from "@/modules/auth/auth.routes";
 import workspaceRoutes from "@/modules/workspace/workspace.routes";
-
+import projectRoutes from "@/modules/project/project.routes";
 
 export function createApp() {
     const app = express();
@@ -29,7 +29,8 @@ export function createApp() {
     });
     app.use("/api/auth", authRoutes);
     app.use("/api/workspaces", workspaceRoutes);
-
+    app.use("/api/workspaces/:workspaceId/projects", projectRoutes);
+    
     app.use(notFound);
     app.use(errorHandler);
 

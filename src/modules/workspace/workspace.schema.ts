@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { WorkspaceRole } from "@/generated/prisma/client";
 
-// Reserved slugs
+// slugs we don't want users to take
 export const RESERVED_SLUGS = new Set([
   "api", "app", "admin", "login", "register", "signup", "logout",
   "forgot-password", "reset-password", "verify-email", "resend-verification",
@@ -10,7 +10,7 @@ export const RESERVED_SLUGS = new Set([
   "www", "static", "assets", "public",
 ]);
 
-// Shared slug validator
+// reused in multiple schemas below
 const slugValidator = z
   .string()
   .trim()

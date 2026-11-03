@@ -56,7 +56,7 @@ function inviteEmailHtml(workspaceName: string, role: WorkspaceRole, inviteUrl: 
   `;
 }
 
-// ── WorkspaceMembership mapper (single canonical shape) ───────────────────────
+// ── WorkspaceMembership mapper ────────────────────────────────────────────────
 
 export type WorkspaceMembership = {
   workspaceId: string;
@@ -124,7 +124,7 @@ export async function createWorkspace(
   ownerId: string,
   input: CreateWorkspaceInput
 ): Promise<WorkspaceMembership> {
-  // Pre-check for a readable error; P2002 is caught below as a safety net
+  // check slug first so we give a readable error; P2002 below is just a safety net
   const slugTaken = await prisma.workspace.findUnique({
     where: { slug: input.slug },
     select: { workspaceId: true },
@@ -267,7 +267,7 @@ export async function inviteMember(
   callerRole: WorkspaceRole,
   input: InviteMemberInput
 ): Promise<{ message: string; inviteId: string; expiresAt: Date; emailSent: boolean }> {
-  // Privilege escalation guard
+  // don't let someone invite with equal/higher role than themselves
   if (!canAssignRole(callerRole, input.role)) {
     throw ApiError.forbidden(
       "CANNOT_ASSIGN_ROLE",
@@ -283,7 +283,7 @@ export async function inviteMember(
     throw ApiError.notFound("WORKSPACE_NOT_FOUND", "Workspace not found");
   }
 
-  // Prevent inviting existing members
+  // if user already exists, make sure they're not already in this workspace
   const targetUser = await prisma.user.findUnique({
     where: { email: input.email },
     select: { userId: true },
@@ -301,7 +301,7 @@ export async function inviteMember(
   const { rawToken, tokenHash } = generateRawTokenWithHash();
   const expiresAt = new Date(Date.now() + INVITE_EXPIRY_HOURS * 60 * 60 * 1000);
 
-  // Expire old pending invites and create the new one atomically
+  // expire any old pending invite for this email and create a fresh one in same transaction
   const invite = await prisma.$transaction(async (tx) => {
     await tx.invite.updateMany({
       where: { workspaceId, email: input.email, status: "PENDING" },
@@ -364,7 +364,7 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
     );
   }
 
-  // Case-insensitive email comparison
+  // invite email must match logged-in user's email (case-insensitive)
   const user = await prisma.user.findUnique({
     where: { userId },
     select: { email: true },
@@ -377,7 +377,7 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
     );
   }
 
-  // Idempotent: already a member
+  // if user is already a member just mark invite accepted and return
   const existingMember = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId } },
   });
@@ -417,7 +417,7 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
       err instanceof Prisma.PrismaClientKnownRequestError &&
       err.code === "P2002"
     ) {
-      // Race: another request already created the membership
+      // two requests came in at same time, other one already added them
       await prisma.invite.update({
         where: { inviteId: invite.inviteId },
         data: { status: "ACCEPTED" },
@@ -530,7 +530,7 @@ export async function removeMember(
     throw ApiError.forbidden("CANNOT_REMOVE_OWNER", "The workspace owner cannot be removed");
   }
 
-  // Must be SUPER_ADMIN or removing themselves (leave)
+  // only SUPER_ADMIN or the member themselves can remove
   if (callerUserId !== targetUserId && callerRole !== WorkspaceRole.SUPER_ADMIN) {
     throw ApiError.forbidden(
       "INSUFFICIENT_ROLE",

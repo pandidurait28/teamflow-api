@@ -20,7 +20,8 @@ import {
 const router = Router();
 
 // ════════════════════════════════════════════════════════════════════════════
-// PUBLIC routes — must be declared BEFORE router.use(authenticate)
+// PUBLIC routes — declare these before router.use(authenticate), otherwise
+// the auth check will block them
 // ════════════════════════════════════════════════════════════════════════════
 
 // B. GET /workspaces/invites/preview?token=
@@ -53,8 +54,8 @@ router.post(
 // GET /workspaces — list mine
 router.get("/", asyncHandler(c.listMyWorkspaces));
 
-// POST /workspaces/invites/accept — accept invite
-// Declared as a static path BEFORE /:workspaceId dynamic routes
+// POST /workspaces/invites/accept — kept above /:workspaceId so it doesn't
+// get swallowed by the dynamic param route
 router.post(
   "/invites/accept",
   validate(acceptInviteSchema),
