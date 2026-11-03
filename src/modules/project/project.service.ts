@@ -133,7 +133,7 @@ async function isProjectMember(projectId: string, userId: string) {
 
 // admins and managers see every project, members only their own
 // returns whether the caller is a project member
-async function assertProjectAccess(
+export async function assertProjectAccess(
   workspaceId: string,
   projectId: string,
   userId: string,
