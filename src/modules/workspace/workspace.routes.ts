@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "@/middleware/authenticate";
-import { requireRole } from "@/middleware/requireRole";
+import { requireMember, requirePermission } from "@/middleware/requirePermission";
+import { P } from "@/modules/rbac/permissions.registry";
 import { validate } from "@/middleware/validate";
 import { asyncHandler } from "@/utils/asyncHandler";
 import * as c from "@/modules/workspace/workspace.controller";
@@ -68,15 +69,15 @@ router.post(
 router.get(
   "/:workspaceId",
   validate(workspaceIdParamSchema, "params"),
-  requireRole(),
+  requireMember(),
   asyncHandler(c.getWorkspace)
 );
 
-// D. PATCH /workspaces/:workspaceId — update workspace (SUPER_ADMIN)
+// D. PATCH /workspaces/:workspaceId — update workspace
 router.patch(
   "/:workspaceId",
   validate({ params: workspaceIdParamSchema, body: updateWorkspaceSchema }),
-  requireRole("SUPER_ADMIN"),
+  requirePermission(P.workspaceUpdate),
   asyncHandler(c.updateWorkspace)
 );
 
@@ -84,7 +85,7 @@ router.patch(
 router.get(
   "/:workspaceId/members",
   validate(workspaceIdParamSchema, "params"),
-  requireRole(),
+  requirePermission(P.memberRead),
   asyncHandler(c.listMembers)
 );
 
@@ -92,47 +93,47 @@ router.get(
 router.delete(
   "/:workspaceId/members/:userId",
   validate(memberParamSchema, "params"),
-  requireRole(),
+  requireMember(),
   asyncHandler(c.removeMember)
 );
 
-// G. GET /workspaces/:workspaceId/invites — list pending invites (SUPER_ADMIN, MANAGER)
+// G. GET /workspaces/:workspaceId/invites — list pending invites
 router.get(
   "/:workspaceId/invites",
   validate(workspaceIdParamSchema, "params"),
-  requireRole("SUPER_ADMIN", "MANAGER"),
+  requirePermission(P.inviteRead),
   asyncHandler(c.listInvites)
 );
 
-// H. DELETE /workspaces/:workspaceId/invites/:inviteId — revoke invite (SUPER_ADMIN, MANAGER)
+// H. DELETE /workspaces/:workspaceId/invites/:inviteId — revoke invite
 router.delete(
   "/:workspaceId/invites/:inviteId",
   validate(inviteParamSchema, "params"),
-  requireRole("SUPER_ADMIN", "MANAGER"),
+  requirePermission(P.inviteRevoke),
   asyncHandler(c.revokeInvite)
 );
 
-// I. POST /workspaces/:workspaceId/invites/:inviteId/resend — resend (SUPER_ADMIN, MANAGER)
+// I. POST /workspaces/:workspaceId/invites/:inviteId/resend — resend
 router.post(
   "/:workspaceId/invites/:inviteId/resend",
   validate(inviteParamSchema, "params"),
-  requireRole("SUPER_ADMIN", "MANAGER"),
+  requirePermission(P.inviteCreate),
   asyncHandler(c.resendInvite)
 );
 
-// POST /workspaces/:workspaceId/invites — invite member (SUPER_ADMIN, MANAGER)
+// POST /workspaces/:workspaceId/invites — invite member
 router.post(
   "/:workspaceId/invites",
   validate({ params: workspaceIdParamSchema, body: inviteMemberSchema }),
-  requireRole("SUPER_ADMIN", "MANAGER"),
+  requirePermission(P.inviteCreate),
   asyncHandler(c.inviteMember)
 );
 
-// PATCH /workspaces/:workspaceId/members/:userId/role — change role (SUPER_ADMIN)
+// PATCH /workspaces/:workspaceId/members/:userId/role — change role
 router.patch(
   "/:workspaceId/members/:userId/role",
   validate({ params: memberParamSchema, body: changeRoleSchema }),
-  requireRole("SUPER_ADMIN"),
+  requirePermission(P.memberUpdateRole),
   asyncHandler(c.changeMemberRole)
 );
 

@@ -1,4 +1,6 @@
-import { Prisma, WorkspaceRole } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
+import { Access, can } from "@/modules/rbac/access";
+import { P } from "@/modules/rbac/permissions.registry";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/utils/ApiError";
 import {
@@ -106,10 +108,6 @@ function toDetail(p: DetailSource, isMember: boolean): ProjectDetail {
 
 // helpers
 
-function isAdminRole(role: WorkspaceRole) {
-  return role === WorkspaceRole.SUPER_ADMIN || role === WorkspaceRole.MANAGER;
-}
-
 function isUniqueError(err: unknown) {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
@@ -131,17 +129,17 @@ async function isProjectMember(projectId: string, userId: string) {
   return !!member;
 }
 
-// admins and managers see every project, members only their own
+// anyone with project:read_all sees every project, the rest only their own
 // returns whether the caller is a project member
 export async function assertProjectAccess(
   workspaceId: string,
   projectId: string,
   userId: string,
-  role: WorkspaceRole
+  access: Access
 ) {
   await assertProjectInWorkspace(workspaceId, projectId);
   const member = await isProjectMember(projectId, userId);
-  if (role === WorkspaceRole.MEMBER && !member) {
+  if (!can(access, P.projectReadAll) && !member) {
     throw ApiError.notFound("PROJECT_NOT_FOUND", "Project not found");
   }
   return member;
@@ -208,14 +206,14 @@ export async function createProject(
 export async function listProjects(
   workspaceId: string,
   userId: string,
-  role: WorkspaceRole,
+  access: Access,
   archived: boolean
 ): Promise<ProjectSummary[]> {
   const projects = await prisma.project.findMany({
     where: {
       workspaceId,
       isArchived: archived,
-      ...(isAdminRole(role) ? {} : { members: { some: { userId } } }),
+      ...(can(access, P.projectReadAll) ? {} : { members: { some: { userId } } }),
     },
     select: summarySelect,
     orderBy: { name: "asc" },
@@ -228,9 +226,9 @@ export async function getProject(
   workspaceId: string,
   projectId: string,
   userId: string,
-  role: WorkspaceRole
+  access: Access
 ): Promise<ProjectDetail> {
-  const member = await assertProjectAccess(workspaceId, projectId, userId, role);
+  const member = await assertProjectAccess(workspaceId, projectId, userId, access);
   return loadDetail(projectId, member);
 }
 
@@ -271,7 +269,7 @@ export interface ProjectMemberItem {
   lastName: string | null;
   email: string;
   avatarUrl: string | null;
-  workspaceRole: WorkspaceRole;
+  workspaceRole: { roleId: string; name: string } | null;
   isCreator: boolean;
   joinedAt: Date;
 }
@@ -289,9 +287,9 @@ export async function listProjectMembers(
   workspaceId: string,
   projectId: string,
   userId: string,
-  role: WorkspaceRole
+  access: Access
 ): Promise<ProjectMemberItem[]> {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
 
   const [project, rows] = await Promise.all([
     prisma.project.findUnique({ where: { projectId }, select: { createdBy: true } }),
@@ -305,13 +303,13 @@ export async function listProjectMembers(
   // workspace role of each member
   const roles = await prisma.workspaceMember.findMany({
     where: { workspaceId, userId: { in: rows.map((r) => r.user.userId) } },
-    select: { userId: true, role: true },
+    select: { userId: true, role: { select: { roleId: true, name: true } } },
   });
   const roleByUser = new Map(roles.map((r) => [r.userId, r.role]));
 
   return rows.map((r) => ({
     ...r.user,
-    workspaceRole: roleByUser.get(r.user.userId) ?? WorkspaceRole.MEMBER,
+    workspaceRole: roleByUser.get(r.user.userId) ?? null,
     isCreator: r.user.userId === project?.createdBy,
     joinedAt: r.joinedAt,
   }));
@@ -333,7 +331,7 @@ export async function addProjectMember(
   // target must already be in the workspace
   const workspaceMember = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId: input.userId } },
-    select: { role: true, user: { select: memberUserSelect } },
+    select: { role: { select: { roleId: true, name: true } }, user: { select: memberUserSelect } },
   });
   if (!workspaceMember) {
     throw ApiError.notFound("USER_NOT_IN_WORKSPACE", "This user is not a member of the workspace");
@@ -375,17 +373,17 @@ export async function addProjectMember(
   }
 }
 
-// remove project member (admins and managers, or leave yourself)
+// remove project member (needs project_member:remove, or leave yourself)
 export async function removeProjectMember(
   workspaceId: string,
   projectId: string,
   callerId: string,
-  callerRole: WorkspaceRole,
+  access: Access,
   targetUserId: string
 ): Promise<void> {
   await assertProjectInWorkspace(workspaceId, projectId);
 
-  if (!isAdminRole(callerRole) && callerId !== targetUserId) {
+  if (!can(access, P.projectMemberRemove) && callerId !== targetUserId) {
     throw ApiError.forbidden("INSUFFICIENT_ROLE", "You can only remove yourself from a project");
   }
 
@@ -433,9 +431,9 @@ export async function listLabels(
   workspaceId: string,
   projectId: string,
   userId: string,
-  role: WorkspaceRole
+  access: Access
 ) {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
   return prisma.label.findMany({ where: { projectId }, orderBy: { name: "asc" }, select: labelSelect });
 }
 

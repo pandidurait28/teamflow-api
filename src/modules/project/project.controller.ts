@@ -27,15 +27,13 @@ export async function createProject(
 }
 
 // list projects
-export async function listProjects(
-  req: Request<WorkspaceParam, unknown, unknown, ListProjectsQuery>,
-  res: Response
-) {
+export async function listProjects(req: Request<WorkspaceParam>, res: Response) {
+  const { archived } = req.query as unknown as ListProjectsQuery;
   const projects = await projectService.listProjects(
     req.params.workspaceId,
     req.user!.userId,
-    req.workspaceRole!,
-    req.query.archived
+    req.access!,
+    archived
   );
   res.status(200).json(projects);
 }
@@ -46,7 +44,7 @@ export async function getProject(req: Request<ProjectParam>, res: Response) {
     req.params.workspaceId,
     req.params.projectId,
     req.user!.userId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(200).json(project);
 }
@@ -77,7 +75,7 @@ export async function listProjectMembers(req: Request<ProjectParam>, res: Respon
     req.params.workspaceId,
     req.params.projectId,
     req.user!.userId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(200).json(members);
 }
@@ -102,7 +100,7 @@ export async function removeProjectMember(req: Request<ProjectMemberParam>, res:
     req.params.workspaceId,
     req.params.projectId,
     req.user!.userId,
-    req.workspaceRole!,
+    req.access!,
     req.params.userId
   );
   res.status(204).send();
@@ -114,7 +112,7 @@ export async function listLabels(req: Request<ProjectParam>, res: Response) {
     req.params.workspaceId,
     req.params.projectId,
     req.user!.userId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(200).json(labels);
 }

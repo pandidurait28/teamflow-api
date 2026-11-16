@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { WorkspaceRole } from "@/generated/prisma/client";
 
 // slugs we don't want users to take
 export const RESERVED_SLUGS = new Set([
@@ -109,7 +108,7 @@ export const inviteMemberSchema = z.object({
     .toLowerCase()
     .pipe(z.email("Invalid email address")),
 
-  role: z.nativeEnum(WorkspaceRole).default(WorkspaceRole.MEMBER),
+  roleId: z.string().uuid("roleId must be a UUID").optional(),
 });
 
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
@@ -123,7 +122,7 @@ export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
 
 // Change role
 export const changeRoleSchema = z.object({
-  role: z.nativeEnum(WorkspaceRole),
+  roleId: z.string().uuid("roleId must be a UUID"),
 });
 
 export type ChangeRoleInput = z.infer<typeof changeRoleSchema>;

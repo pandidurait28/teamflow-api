@@ -10,6 +10,7 @@ import authRoutes from "@/modules/auth/auth.routes";
 import workspaceRoutes from "@/modules/workspace/workspace.routes";
 import projectRoutes from "@/modules/project/project.routes";
 import taskRoutes from "@/modules/task/task.routes";
+import roleRoutes from "@/modules/role/role.routes";
 
 
 export function createApp() {
@@ -31,6 +32,7 @@ export function createApp() {
     });
     app.use("/api/auth", authRoutes);
     app.use("/api/workspaces", workspaceRoutes);
+    app.use("/api/workspaces/:workspaceId/roles", roleRoutes);
     app.use("/api/workspaces/:workspaceId/projects", projectRoutes);
     app.use("/api/workspaces/:workspaceId/projects/:projectId/tasks", taskRoutes);
 

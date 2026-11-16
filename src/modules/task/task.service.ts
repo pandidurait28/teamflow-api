@@ -1,4 +1,6 @@
-import { Prisma, WorkspaceRole } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
+import { Access, can } from "@/modules/rbac/access";
+import { P } from "@/modules/rbac/permissions.registry";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/utils/ApiError";
 import { assertProjectAccess } from "@/modules/project/project.service";
@@ -64,10 +66,6 @@ export type TaskCardItem = ReturnType<typeof toCard>;
 export type TaskDetailItem = ReturnType<typeof toDetail>;
 
 // helpers
-
-function isAdminRole(role: WorkspaceRole) {
-  return role === WorkspaceRole.SUPER_ADMIN || role === WorkspaceRole.MANAGER;
-}
 
 const fullName = (u: { firstName: string; lastName: string | null }) =>
   [u.firstName, u.lastName].filter(Boolean).join(" ");
@@ -147,9 +145,9 @@ export async function listTasks(
   workspaceId: string,
   projectId: string,
   userId: string,
-  role: WorkspaceRole
+  access: Access
 ) {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
   const tasks = await prisma.task.findMany({
     where: { projectId },
     orderBy: [{ column: { position: "asc" } }, { position: "asc" }],
@@ -164,9 +162,9 @@ export async function getTask(
   projectId: string,
   taskId: string,
   userId: string,
-  role: WorkspaceRole
+  access: Access
 ) {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
   return toDetail(await findTask(projectId, taskId));
 }
 
@@ -175,10 +173,10 @@ export async function createTask(
   workspaceId: string,
   projectId: string,
   userId: string,
-  role: WorkspaceRole,
+  access: Access,
   input: CreateTaskInput
 ) {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
   await findColumn(projectId, input.columnId);
   if (input.assigneeId) await assertAssignable(projectId, input.assigneeId);
   const labels = await loadLabels(projectId, input.labelIds ?? []);
@@ -216,10 +214,10 @@ export async function updateTask(
   projectId: string,
   taskId: string,
   userId: string,
-  role: WorkspaceRole,
+  access: Access,
   input: UpdateTaskInput
 ) {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
   const existing = await findTask(projectId, taskId);
 
   const data: Prisma.TaskUpdateInput = {};
@@ -301,10 +299,10 @@ export async function moveTask(
   projectId: string,
   taskId: string,
   userId: string,
-  role: WorkspaceRole,
+  access: Access,
   input: MoveTaskInput
 ) {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
 
   const task = await prisma.task.findFirst({
     where: { taskId, projectId },
@@ -352,23 +350,23 @@ export async function moveTask(
   return toCard(moved);
 }
 
-// delete task, admins, managers or the creator
+// delete task: the creator, or anyone with task:delete_any
 export async function deleteTask(
   workspaceId: string,
   projectId: string,
   taskId: string,
   userId: string,
-  role: WorkspaceRole
+  access: Access
 ) {
-  await assertProjectAccess(workspaceId, projectId, userId, role);
+  await assertProjectAccess(workspaceId, projectId, userId, access);
   const task = await prisma.task.findFirst({
     where: { taskId, projectId },
     select: { createdBy: true },
   });
   if (!task) throw ApiError.notFound("TASK_NOT_FOUND", "Task not found");
 
-  if (!isAdminRole(role) && task.createdBy !== userId) {
-    throw ApiError.forbidden("INSUFFICIENT_ROLE", "Only the creator, a manager or an admin can delete this task");
+  if (!can(access, P.taskDeleteAny) && task.createdBy !== userId) {
+    throw ApiError.forbidden("MISSING_PERMISSION", "Only the creator or someone allowed to delete any task can delete this task");
   }
   await prisma.task.delete({ where: { taskId } });
 }

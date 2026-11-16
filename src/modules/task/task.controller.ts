@@ -14,7 +14,7 @@ export async function listTasks(req: Request<ProjectTasksParam>, res: Response) 
     req.params.workspaceId,
     req.params.projectId,
     req.user!.userId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(200).json(tasks);
 }
@@ -26,7 +26,7 @@ export async function getTask(req: Request<TaskParam>, res: Response) {
     req.params.projectId,
     req.params.taskId,
     req.user!.userId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(200).json(task);
 }
@@ -40,7 +40,7 @@ export async function createTask(
     req.params.workspaceId,
     req.params.projectId,
     req.user!.userId,
-    req.workspaceRole!,
+    req.access!,
     req.body
   );
   res.status(201).json(task);
@@ -56,7 +56,7 @@ export async function updateTask(
     req.params.projectId,
     req.params.taskId,
     req.user!.userId,
-    req.workspaceRole!,
+    req.access!,
     req.body
   );
   res.status(200).json(task);
@@ -72,7 +72,7 @@ export async function moveTask(
     req.params.projectId,
     req.params.taskId,
     req.user!.userId,
-    req.workspaceRole!,
+    req.access!,
     req.body
   );
   res.status(200).json(task);
@@ -85,7 +85,7 @@ export async function deleteTask(req: Request<TaskParam>, res: Response) {
     req.params.projectId,
     req.params.taskId,
     req.user!.userId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(204).send();
 }

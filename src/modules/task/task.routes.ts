@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "@/middleware/authenticate";
-import { requireRole } from "@/middleware/requireRole";
+import { requireMember, requirePermission } from "@/middleware/requirePermission";
+import { P } from "@/modules/rbac/permissions.registry";
 import { validate } from "@/middleware/validate";
 import { asyncHandler } from "@/utils/asyncHandler";
 import * as c from "@/modules/task/task.controller";
@@ -22,7 +23,7 @@ router.use(authenticate);
 router.get(
   "/",
   validate(projectTasksParamSchema, "params"),
-  requireRole(),
+  requirePermission(P.taskRead),
   asyncHandler(c.listTasks)
 );
 
@@ -30,7 +31,7 @@ router.get(
 router.post(
   "/",
   validate({ params: projectTasksParamSchema, body: createTaskSchema }),
-  requireRole(),
+  requirePermission(P.taskCreate),
   asyncHandler(c.createTask)
 );
 
@@ -38,7 +39,7 @@ router.post(
 router.get(
   "/:taskId",
   validate(taskParamSchema, "params"),
-  requireRole(),
+  requirePermission(P.taskRead),
   asyncHandler(c.getTask)
 );
 
@@ -46,7 +47,7 @@ router.get(
 router.patch(
   "/:taskId",
   validate({ params: taskParamSchema, body: updateTaskSchema }),
-  requireRole(),
+  requirePermission(P.taskUpdate),
   asyncHandler(c.updateTask)
 );
 
@@ -54,7 +55,7 @@ router.patch(
 router.patch(
   "/:taskId/move",
   validate({ params: taskParamSchema, body: moveTaskSchema }),
-  requireRole(),
+  requirePermission(P.taskMove),
   asyncHandler(c.moveTask)
 );
 
@@ -62,7 +63,7 @@ router.patch(
 router.delete(
   "/:taskId",
   validate(taskParamSchema, "params"),
-  requireRole(),
+  requirePermission(P.taskDelete),
   asyncHandler(c.deleteTask)
 );
 

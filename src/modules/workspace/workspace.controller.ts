@@ -88,7 +88,7 @@ export async function inviteMember(
   const result = await workspaceService.inviteMember(
     req.params.workspaceId,
     req.user!.userId,
-    req.workspaceRole!,
+    req.access!,
     req.body
   );
   res.status(201).json(result);
@@ -102,6 +102,7 @@ export async function changeMemberRole(
   const result = await workspaceService.changeMemberRole(
     req.params.workspaceId,
     req.user!.userId,
+    req.access!,
     req.params.userId,
     req.body
   );
@@ -125,7 +126,7 @@ export async function removeMember(
   await workspaceService.removeMember(
     req.params.workspaceId,
     req.user!.userId,
-    req.workspaceRole!,
+    req.access!,
     req.params.userId
   );
   res.status(204).send();
@@ -148,7 +149,7 @@ export async function revokeInvite(
   await workspaceService.revokeInvite(
     req.params.workspaceId,
     req.params.inviteId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(204).send();
 }
@@ -161,7 +162,7 @@ export async function resendInvite(
   const result = await workspaceService.resendInvite(
     req.params.workspaceId,
     req.params.inviteId,
-    req.workspaceRole!
+    req.access!
   );
   res.status(200).json(result);
 }

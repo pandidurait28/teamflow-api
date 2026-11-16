@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/utils/ApiError";
 import { sendMail } from "@/lib/mail";
 import { env } from "@/config/env";
-import { WorkspaceRole } from "@/generated/prisma/client";
-import { canAssignRole } from "@/modules/workspace/workspace.permissions";
+import { Access, assertHoldsAll, can, keysOf, roleKeysSelect } from "@/modules/rbac/access";
+import { P } from "@/modules/rbac/permissions.registry";
+import { createWorkspaceRoles, listCatalogKeys } from "@/modules/rbac/rbac.sync";
 import { RESERVED_SLUGS } from "@/modules/workspace/workspace.schema";
 import {
   CreateWorkspaceInput,
@@ -34,11 +35,12 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#x27;");
 }
 
-function inviteEmailHtml(workspaceName: string, role: WorkspaceRole, inviteUrl: string): string {
+function inviteEmailHtml(workspaceName: string, roleName: string, inviteUrl: string): string {
   const safeName = escapeHtml(workspaceName);
+  const safeRole = escapeHtml(roleName);
   return `
     <p>You've been invited to join <strong>${safeName}</strong> on TeamFlow.</p>
-    <p>Your role will be: <strong>${role}</strong></p>
+    <p>Your role will be: <strong>${safeRole}</strong></p>
     <p>
       <a href="${inviteUrl}" style="
         display: inline-block;
@@ -66,7 +68,9 @@ export type WorkspaceMembership = {
   timezone: string;
   ownerId: string;
   createdAt: Date;
-  role: WorkspaceRole;
+  role: { roleId: string; name: string };
+  isOwner: boolean;
+  permissions: string[];
   joinedAt: Date;
 };
 
@@ -80,11 +84,22 @@ type WorkspaceRow = {
   createdAt: Date;
 };
 
+const membershipRoleSelect = {
+  roleId: true,
+  name: true,
+  ...roleKeysSelect,
+} satisfies Prisma.RoleSelect;
+
+type MembershipRoleRow = Prisma.RoleGetPayload<{ select: typeof membershipRoleSelect }>;
+
 export function toWorkspaceMembership(
   workspace: WorkspaceRow,
-  role: WorkspaceRole,
-  joinedAt: Date
+  userId: string,
+  role: MembershipRoleRow,
+  joinedAt: Date,
+  catalogKeys: string[]
 ): WorkspaceMembership {
+  const isOwner = workspace.ownerId === userId;
   return {
     workspaceId: workspace.workspaceId,
     name: workspace.name,
@@ -93,7 +108,9 @@ export function toWorkspaceMembership(
     timezone: workspace.timezone,
     ownerId: workspace.ownerId,
     createdAt: workspace.createdAt,
-    role,
+    role: { roleId: role.roleId, name: role.name },
+    isOwner,
+    permissions: isOwner ? [...catalogKeys].sort() : keysOf(role).sort(),
     joinedAt,
   };
 }
@@ -136,7 +153,7 @@ export async function createWorkspace(
   const now = new Date();
 
   try {
-    const workspace = await prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       const ws = await tx.workspace.create({
         data: {
           ownerId,
@@ -147,18 +164,27 @@ export async function createWorkspace(
         },
       });
 
+      const { creatorRoleId } = await createWorkspaceRoles(tx, ws.workspaceId);
+
       await tx.workspaceMember.create({
         data: {
           workspaceId: ws.workspaceId,
           userId: ownerId,
-          role: WorkspaceRole.SUPER_ADMIN,
+          roleId: creatorRoleId,
+          assignedBy: ownerId,
         },
       });
 
-      return ws;
+      const role = await tx.role.findUniqueOrThrow({
+        where: { roleId: creatorRoleId },
+        select: membershipRoleSelect,
+      });
+      const catalogKeys = await listCatalogKeys(tx);
+
+      return { ws, role, catalogKeys };
     });
 
-    return toWorkspaceMembership(workspace, WorkspaceRole.SUPER_ADMIN, now);
+    return toWorkspaceMembership(created.ws, ownerId, created.role, now, created.catalogKeys);
   } catch (err) {
     if (
       err instanceof Prisma.PrismaClientKnownRequestError &&
@@ -176,7 +202,7 @@ export async function listMyWorkspaces(userId: string): Promise<WorkspaceMembers
   const memberships = await prisma.workspaceMember.findMany({
     where: { userId },
     select: {
-      role: true,
+      role: { select: membershipRoleSelect },
       joinedAt: true,
       workspace: {
         select: {
@@ -193,8 +219,9 @@ export async function listMyWorkspaces(userId: string): Promise<WorkspaceMembers
     orderBy: { joinedAt: "asc" },
   });
 
+  const catalogKeys = await listCatalogKeys();
   return memberships.map(({ workspace, role, joinedAt }) =>
-    toWorkspaceMembership(workspace, role, joinedAt)
+    toWorkspaceMembership(workspace, userId, role, joinedAt, catalogKeys)
   );
 }
 
@@ -207,7 +234,7 @@ export async function getWorkspace(
   const member = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId } },
     select: {
-      role: true,
+      role: { select: membershipRoleSelect },
       joinedAt: true,
       workspace: {
         select: {
@@ -227,7 +254,13 @@ export async function getWorkspace(
     throw ApiError.notFound("WORKSPACE_NOT_FOUND", "Workspace not found");
   }
 
-  return toWorkspaceMembership(member.workspace, member.role, member.joinedAt);
+  return toWorkspaceMembership(
+    member.workspace,
+    userId,
+    member.role,
+    member.joinedAt,
+    await listCatalogKeys()
+  );
 }
 
 // ── Update Workspace ──────────────────────────────────────────────────────────
@@ -239,7 +272,7 @@ export async function updateWorkspace(
 ): Promise<WorkspaceMembership> {
   const member = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId } },
-    select: { role: true, joinedAt: true },
+    select: { role: { select: membershipRoleSelect }, joinedAt: true },
   });
 
   if (!member) {
@@ -256,7 +289,13 @@ export async function updateWorkspace(
     },
   });
 
-  return toWorkspaceMembership(updated, member.role, member.joinedAt);
+  return toWorkspaceMembership(
+    updated,
+    userId,
+    member.role,
+    member.joinedAt,
+    await listCatalogKeys()
+  );
 }
 
 // ── Invite Member ─────────────────────────────────────────────────────────────
@@ -264,24 +303,28 @@ export async function updateWorkspace(
 export async function inviteMember(
   workspaceId: string,
   invitedBy: string,
-  callerRole: WorkspaceRole,
+  access: Access,
   input: InviteMemberInput
 ): Promise<{ message: string; inviteId: string; expiresAt: Date; emailSent: boolean }> {
-  // don't let someone invite with equal/higher role than themselves
-  if (!canAssignRole(callerRole, input.role)) {
-    throw ApiError.forbidden(
-      "CANNOT_ASSIGN_ROLE",
-      "You can't invite someone with a role equal to or higher than your own"
-    );
-  }
-
   const workspace = await prisma.workspace.findUnique({
     where: { workspaceId },
-    select: { workspaceId: true, name: true },
+    select: { workspaceId: true, name: true, defaultRoleId: true },
   });
   if (!workspace) {
     throw ApiError.notFound("WORKSPACE_NOT_FOUND", "Workspace not found");
   }
+
+  const roleId = input.roleId ?? workspace.defaultRoleId;
+  if (!roleId) {
+    throw ApiError.unprocessable("NO_DEFAULT_ROLE", "Pick a role, this workspace has no default role");
+  }
+  const role = await prisma.role.findFirst({
+    where: { roleId, workspaceId },
+    select: { roleId: true, name: true, ...roleKeysSelect },
+  });
+  if (!role) throw ApiError.notFound("ROLE_NOT_FOUND", "Role not found");
+
+  assertHoldsAll(access, keysOf(role), "You can't invite someone with permissions you don't have yourself");
 
   // if user already exists, make sure they're not already in this workspace
   const targetUser = await prisma.user.findUnique({
@@ -313,7 +356,7 @@ export async function inviteMember(
         workspaceId,
         invitedBy,
         email: input.email,
-        role: input.role,
+        roleId: role.roleId,
         tokenHash,
         status: "PENDING",
         expiresAt,
@@ -328,7 +371,7 @@ export async function inviteMember(
     await sendMail({
       to: input.email,
       subject: `You've been invited to ${workspace.name} on TeamFlow`,
-      html: inviteEmailHtml(workspace.name, input.role, inviteUrl),
+      html: inviteEmailHtml(workspace.name, role.name, inviteUrl),
     });
     emailSent = true;
   } catch (err) {
@@ -354,6 +397,7 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
       workspace: {
         select: { workspaceId: true, name: true, slug: true, logoUrl: true, timezone: true },
       },
+      role: { select: { roleId: true, name: true } },
     },
   });
 
@@ -380,6 +424,7 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
   // if user is already a member just mark invite accepted and return
   const existingMember = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId } },
+    include: { role: { select: { roleId: true, name: true } } },
   });
 
   if (existingMember) {
@@ -398,7 +443,13 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
   try {
     const [member] = await prisma.$transaction([
       prisma.workspaceMember.create({
-        data: { workspaceId: invite.workspaceId, userId, role: invite.role },
+        data: {
+          workspaceId: invite.workspaceId,
+          userId,
+          roleId: invite.roleId,
+          assignedBy: invite.invitedBy,
+        },
+        include: { role: { select: { roleId: true, name: true } } },
       }),
       prisma.invite.update({
         where: { inviteId: invite.inviteId },
@@ -444,7 +495,7 @@ export async function getInvitePreview(rawToken: string) {
       status: true,
       expiresAt: true,
       email: true,
-      role: true,
+      role: { select: { name: true } },
       workspace: { select: { name: true, logoUrl: true } },
       inviter: { select: { firstName: true, lastName: true } },
     },
@@ -461,7 +512,7 @@ export async function getInvitePreview(rawToken: string) {
     workspaceName: invite.workspace.name,
     workspaceLogoUrl: invite.workspace.logoUrl,
     email: invite.email,
-    role: invite.role,
+    role: invite.role.name,
     invitedByName: `${invite.inviter.firstName}${invite.inviter.lastName ? ` ${invite.inviter.lastName}` : ""}`,
     expiresAt: invite.expiresAt,
   };
@@ -482,7 +533,7 @@ export async function listMembers(workspaceId: string) {
   const members = await prisma.workspaceMember.findMany({
     where: { workspaceId },
     select: {
-      role: true,
+      role: { select: { roleId: true, name: true } },
       joinedAt: true,
       user: {
         select: {
@@ -514,7 +565,7 @@ export async function listMembers(workspaceId: string) {
 export async function removeMember(
   workspaceId: string,
   callerUserId: string,
-  callerRole: WorkspaceRole,
+  access: Access,
   targetUserId: string
 ): Promise<void> {
   const workspace = await prisma.workspace.findUnique({
@@ -530,20 +581,22 @@ export async function removeMember(
     throw ApiError.forbidden("CANNOT_REMOVE_OWNER", "The workspace owner cannot be removed");
   }
 
-  // only SUPER_ADMIN or the member themselves can remove
-  if (callerUserId !== targetUserId && callerRole !== WorkspaceRole.SUPER_ADMIN) {
-    throw ApiError.forbidden(
-      "INSUFFICIENT_ROLE",
-      "Only a SUPER_ADMIN can remove other members"
-    );
+  // the member themselves, or anyone with member:remove
+  if (callerUserId !== targetUserId && !can(access, P.memberRemove)) {
+    throw ApiError.forbidden("MISSING_PERMISSION", "You don't have permission to remove other members");
   }
 
   const target = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId: targetUserId } },
+    select: { role: { select: roleKeysSelect } },
   });
 
   if (!target) {
     throw ApiError.notFound("MEMBER_NOT_FOUND", "This user is not a member of the workspace");
+  }
+
+  if (callerUserId !== targetUserId) {
+    assertHoldsAll(access, keysOf(target.role), "You can't remove someone whose role has permissions you don't have");
   }
 
   await prisma.workspaceMember.delete({
@@ -556,6 +609,7 @@ export async function removeMember(
 export async function changeMemberRole(
   workspaceId: string,
   callerUserId: string,
+  access: Access,
   targetUserId: string,
   input: ChangeRoleInput
 ) {
@@ -565,6 +619,7 @@ export async function changeMemberRole(
 
   const targetMember = await prisma.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId: targetUserId } },
+    select: { role: { select: roleKeysSelect } },
   });
 
   if (!targetMember) {
@@ -576,17 +631,26 @@ export async function changeMemberRole(
     select: { ownerId: true },
   });
 
-  if (workspace?.ownerId === targetUserId && input.role !== WorkspaceRole.SUPER_ADMIN) {
-    throw ApiError.forbidden("CANNOT_DEMOTE_OWNER", "The workspace owner's role cannot be changed");
+  if (workspace?.ownerId === targetUserId) {
+    throw ApiError.forbidden("CANNOT_CHANGE_OWNER_ROLE", "The workspace owner's role cannot be changed");
   }
+
+  const newRole = await prisma.role.findFirst({
+    where: { roleId: input.roleId, workspaceId },
+    select: { roleId: true, ...roleKeysSelect },
+  });
+  if (!newRole) throw ApiError.notFound("ROLE_NOT_FOUND", "Role not found");
+
+  assertHoldsAll(access, keysOf(targetMember.role), "You can't change the role of someone whose role has permissions you don't have");
+  assertHoldsAll(access, keysOf(newRole), "You can't give someone permissions you don't have yourself");
 
   const updated = await prisma.workspaceMember.update({
     where: { workspaceId_userId: { workspaceId, userId: targetUserId } },
-    data: { role: input.role },
+    data: { roleId: newRole.roleId, assignedBy: callerUserId },
     select: {
       workspaceMemberId: true,
       userId: true,
-      role: true,
+      role: { select: { roleId: true, name: true } },
       user: { select: { firstName: true, lastName: true, email: true } },
     },
   });
@@ -606,7 +670,7 @@ export async function listInvites(workspaceId: string) {
     select: {
       inviteId: true,
       email: true,
-      role: true,
+      role: { select: { roleId: true, name: true } },
       expiresAt: true,
       createdAt: true,
       inviter: { select: { userId: true, firstName: true, lastName: true } },
@@ -629,23 +693,18 @@ export async function listInvites(workspaceId: string) {
 export async function revokeInvite(
   workspaceId: string,
   inviteId: string,
-  callerRole: WorkspaceRole
+  access: Access
 ): Promise<void> {
   const invite = await prisma.invite.findUnique({
     where: { inviteId },
-    select: { workspaceId: true, status: true, role: true },
+    select: { workspaceId: true, status: true, role: { select: roleKeysSelect } },
   });
 
   if (!invite || invite.workspaceId !== workspaceId || invite.status !== "PENDING") {
     throw ApiError.notFound("INVITE_NOT_FOUND", "Invite not found or already resolved");
   }
 
-  if (!canAssignRole(callerRole, invite.role)) {
-    throw ApiError.forbidden(
-      "CANNOT_ASSIGN_ROLE",
-      "You can't revoke an invite for a role equal to or higher than your own"
-    );
-  }
+  assertHoldsAll(access, keysOf(invite.role), "You can't revoke an invite for a role with permissions you don't have");
 
   await prisma.invite.update({
     where: { inviteId },
@@ -658,11 +717,16 @@ export async function revokeInvite(
 export async function resendInvite(
   workspaceId: string,
   inviteId: string,
-  callerRole: WorkspaceRole
+  access: Access
 ): Promise<{ message: string; inviteId: string; expiresAt: Date; emailSent: boolean }> {
   const invite = await prisma.invite.findUnique({
     where: { inviteId },
-    select: { workspaceId: true, status: true, email: true, role: true },
+    select: {
+      workspaceId: true,
+      status: true,
+      email: true,
+      role: { select: { name: true, ...roleKeysSelect } },
+    },
   });
 
   if (!invite || invite.workspaceId !== workspaceId) {
@@ -673,12 +737,7 @@ export async function resendInvite(
     throw ApiError.badRequest("INVITE_NOT_PENDING", "Only PENDING invites can be resent");
   }
 
-  if (!canAssignRole(callerRole, invite.role)) {
-    throw ApiError.forbidden(
-      "CANNOT_ASSIGN_ROLE",
-      "You can't resend an invite for a role equal to or higher than your own"
-    );
-  }
+  assertHoldsAll(access, keysOf(invite.role), "You can't resend an invite for a role with permissions you don't have");
 
   const workspace = await prisma.workspace.findUnique({
     where: { workspaceId },
@@ -700,7 +759,7 @@ export async function resendInvite(
     await sendMail({
       to: invite.email,
       subject: `You've been invited to ${workspace?.name ?? "a workspace"} on TeamFlow`,
-      html: inviteEmailHtml(workspace?.name ?? "your workspace", invite.role, inviteUrl),
+      html: inviteEmailHtml(workspace?.name ?? "your workspace", invite.role.name, inviteUrl),
     });
     emailSent = true;
   } catch (err) {

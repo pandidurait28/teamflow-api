@@ -1,5 +1,4 @@
-
-import { WorkspaceRole } from "@/generated/prisma/client";
+import type { Access } from "@/modules/rbac/access";
 
 declare global {
   namespace Express {
@@ -9,8 +8,8 @@ declare global {
         userId: string;
         jti: string;
       };
-      /** Set by middleware/requireRole.ts after resolving the caller's workspace role. */
-      workspaceRole?: WorkspaceRole;
+      /** Set by middleware/requirePermission.ts: what the caller may do in this workspace. */
+      access?: Access;
     }
   }
 }

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "@/middleware/authenticate";
-import { requireRole } from "@/middleware/requireRole";
+import { requireMember, requirePermission } from "@/middleware/requirePermission";
+import { P } from "@/modules/rbac/permissions.registry";
 import { validate } from "@/middleware/validate";
 import { asyncHandler } from "@/utils/asyncHandler";
 import * as c from "@/modules/project/project.controller";
@@ -32,7 +33,7 @@ router.use(authenticate);
 router.post(
     "/",
     validate({ params: workspaceParamSchema, body: createProjectSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.projectCreate),
     asyncHandler(c.createProject)
 );
 
@@ -40,7 +41,7 @@ router.post(
 router.get(
     "/",
     validate({ params: workspaceParamSchema, query: listProjectsQuerySchema }),
-    requireRole(),
+    requirePermission(P.projectRead),
     asyncHandler(c.listProjects)
 );
 
@@ -48,7 +49,7 @@ router.get(
 router.get(
     "/:projectId",
     validate(projectParamSchema, "params"),
-    requireRole(),
+    requirePermission(P.projectRead),
     asyncHandler(c.getProject)
 );
 
@@ -56,7 +57,7 @@ router.get(
 router.patch(
     "/:projectId",
     validate({ params: projectParamSchema, body: updateProjectSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.projectUpdate),
     asyncHandler(c.updateProject)
 );
 
@@ -64,7 +65,7 @@ router.patch(
 router.delete(
     "/:projectId",
     validate(projectParamSchema, "params"),
-    requireRole("SUPER_ADMIN"),
+    requirePermission(P.projectDelete),
     asyncHandler(c.deleteProject)
 );
 
@@ -73,14 +74,14 @@ router.delete(
 router.get(
     "/:projectId/members",
     validate(projectParamSchema, "params"),
-    requireRole(),
+    requirePermission(P.projectRead),
     asyncHandler(c.listProjectMembers)
 );
 
 router.post(
     "/:projectId/members",
     validate({ params: projectParamSchema, body: addProjectMemberSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.projectMemberAdd),
     asyncHandler(c.addProjectMember)
 );
 
@@ -88,7 +89,7 @@ router.post(
 router.delete(
     "/:projectId/members/:userId",
     validate(projectMemberParamSchema, "params"),
-    requireRole(),
+    requireMember(),
     asyncHandler(c.removeProjectMember)
 );
 
@@ -97,28 +98,28 @@ router.delete(
 router.get(
     "/:projectId/labels",
     validate(projectParamSchema, "params"),
-    requireRole(),
+    requirePermission(P.projectRead),
     asyncHandler(c.listLabels)
 );
 
 router.post(
     "/:projectId/labels",
     validate({ params: projectParamSchema, body: createLabelSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.labelManage),
     asyncHandler(c.createLabel)
 );
 
 router.patch(
     "/:projectId/labels/:labelId",
     validate({ params: labelParamSchema, body: updateLabelSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.labelManage),
     asyncHandler(c.updateLabel)
 );
 
 router.delete(
     "/:projectId/labels/:labelId",
     validate(labelParamSchema, "params"),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.labelManage),
     asyncHandler(c.deleteLabel)
 );
 
@@ -127,7 +128,7 @@ router.delete(
 router.post(
     "/:projectId/columns",
     validate({ params: projectParamSchema, body: createColumnSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.columnManage),
     asyncHandler(c.createColumn)
 );
 
@@ -135,21 +136,21 @@ router.post(
 router.put(
     "/:projectId/columns/order",
     validate({ params: projectParamSchema, body: reorderColumnsSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.columnManage),
     asyncHandler(c.reorderColumns)
 );
 
 router.patch(
     "/:projectId/columns/:columnId",
     validate({ params: columnParamSchema, body: updateColumnSchema }),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.columnManage),
     asyncHandler(c.updateColumn)
 );
 
 router.delete(
     "/:projectId/columns/:columnId",
     validate(columnParamSchema, "params"),
-    requireRole("SUPER_ADMIN", "MANAGER"),
+    requirePermission(P.columnManage),
     asyncHandler(c.deleteColumn)
 );
 
