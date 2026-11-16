@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/utils/ApiError";
 import { sendMail } from "@/lib/mail";
 import { env } from "@/config/env";
+import { inviteEmailTemplate } from "@/lib/email-templates";
 import { Access, assertHoldsAll, can, keysOf, roleKeysSelect } from "@/modules/rbac/access";
 import { P } from "@/modules/rbac/permissions.registry";
 import { createWorkspaceRoles, listCatalogKeys } from "@/modules/rbac/rbac.sync";
@@ -26,37 +27,6 @@ function generateRawTokenWithHash() {
   return { rawToken, tokenHash };
 }
 
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#x27;");
-}
-
-function inviteEmailHtml(workspaceName: string, roleName: string, inviteUrl: string): string {
-  const safeName = escapeHtml(workspaceName);
-  const safeRole = escapeHtml(roleName);
-  return `
-    <p>You've been invited to join <strong>${safeName}</strong> on TeamFlow.</p>
-    <p>Your role will be: <strong>${safeRole}</strong></p>
-    <p>
-      <a href="${inviteUrl}" style="
-        display: inline-block;
-        padding: 12px 24px;
-        background: #6366f1;
-        color: #fff;
-        border-radius: 6px;
-        text-decoration: none;
-        font-weight: 600;
-      ">
-        Accept Invitation
-      </a>
-    </p>
-    <p>This link expires in ${INVITE_EXPIRY_HOURS} hours.</p>
-  `;
-}
 
 // ── WorkspaceMembership mapper ────────────────────────────────────────────────
 
@@ -84,7 +54,7 @@ type WorkspaceRow = {
   createdAt: Date;
 };
 
-const membershipRoleSelect = {
+export const membershipRoleSelect = {
   roleId: true,
   name: true,
   ...roleKeysSelect,
@@ -371,7 +341,7 @@ export async function inviteMember(
     await sendMail({
       to: input.email,
       subject: `You've been invited to ${workspace.name} on TeamFlow`,
-      html: inviteEmailHtml(workspace.name, role.name, inviteUrl),
+      html: inviteEmailTemplate(workspace.name, role.name, inviteUrl),
     });
     emailSent = true;
   } catch (err) {
@@ -759,7 +729,7 @@ export async function resendInvite(
     await sendMail({
       to: invite.email,
       subject: `You've been invited to ${workspace?.name ?? "a workspace"} on TeamFlow`,
-      html: inviteEmailHtml(workspace?.name ?? "your workspace", invite.role.name, inviteUrl),
+      html: inviteEmailTemplate(workspace?.name ?? "your workspace", invite.role.name, inviteUrl),
     });
     emailSent = true;
   } catch (err) {

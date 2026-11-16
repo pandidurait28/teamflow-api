@@ -3,7 +3,7 @@ import { randomUUID, randomBytes, createHash } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/utils/ApiError";
 import { sendMail } from "@/lib/mail";
-import { verificationEmailTemplate, passwordResetEmailTemplate } from "@/lib/email.templates";
+import { verificationEmailTemplate, passwordResetEmailTemplate } from "@/lib/email-templates";
 import {
   signAccessToken,
   generateRefreshToken,
@@ -12,6 +12,8 @@ import {
 import { env } from "@/config/env";
 import { RegisterInput, LoginInput } from "@/modules/auth/auth.schema";
 import { match } from "assert";
+import { listCatalogKeys } from "@/modules/rbac/rbac.sync";
+import { membershipRoleSelect, toWorkspaceMembership } from "@/modules/workspace/workspace.service";
 
 const PASSWORD_SALT_ROUNDS = 10;
 
@@ -322,7 +324,7 @@ export async function getMe(userId: string) {
     include: {
       workspaceMemberships: {
         select: {
-          role: true,
+          role: { select: membershipRoleSelect },
           joinedAt: true,
           workspace: {
             select: {
@@ -332,6 +334,7 @@ export async function getMe(userId: string) {
               logoUrl: true,
               timezone: true,
               ownerId: true,
+              createdAt: true,
             },
           },
         },
@@ -346,29 +349,10 @@ export async function getMe(userId: string) {
 
   const { passwordHash: _passwordHash, workspaceMemberships, ...publicUser } = user;
 
-  const memberships = workspaceMemberships.map(({ workspace, role, joinedAt }) => ({
-    ...workspace,
-    role,
-    joinedAt,
-  }));
+  const catalogKeys = await listCatalogKeys();
+  const memberships = workspaceMemberships.map(({ workspace, role, joinedAt }) =>
+    toWorkspaceMembership(workspace, userId, role, joinedAt, catalogKeys)
+  );
 
   return { ...publicUser, memberships };
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
