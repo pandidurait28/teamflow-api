@@ -11,6 +11,7 @@ import {
   WorkspaceIdParam,
   MemberParam,
   InviteParam,
+  MyInviteParam,
 } from "@/modules/workspace/workspace.schema";
 
 // slug available
@@ -52,6 +53,18 @@ export async function acceptInvite(
   res: Response
 ) {
   const result = await workspaceService.acceptInvite(req.user!.userId, req.body);
+  res.status(200).json(result);
+}
+
+// pending invites for the signed-in user's email
+export async function listMyInvites(req: Request, res: Response) {
+  const invites = await workspaceService.listMyInvites(req.user!.userId);
+  res.status(200).json(invites);
+}
+
+// accept an invite from that list
+export async function acceptInviteById(req: Request<MyInviteParam>, res: Response) {
+  const result = await workspaceService.acceptInviteById(req.user!.userId, req.params.inviteId);
   res.status(200).json(result);
 }
 

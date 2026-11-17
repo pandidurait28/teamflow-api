@@ -156,6 +156,11 @@ export const inviteParamSchema = z.object({
   inviteId: z.string().uuid("inviteId must be a UUID"),
 });
 
+export const myInviteParamSchema = z.object({
+  inviteId: z.string().uuid("inviteId must be a UUID"),
+});
+
 export type WorkspaceIdParam = z.infer<typeof workspaceIdParamSchema>;
 export type MemberParam = z.infer<typeof memberParamSchema>;
 export type InviteParam = z.infer<typeof inviteParamSchema>;
+export type MyInviteParam = z.infer<typeof myInviteParamSchema>;

@@ -10,6 +10,7 @@ import {
   updateWorkspaceSchema,
   inviteMemberSchema,
   acceptInviteSchema,
+  myInviteParamSchema,
   changeRoleSchema,
   slugAvailableQuerySchema,
   invitePreviewQuerySchema,
@@ -54,6 +55,16 @@ router.post(
 
 // GET /workspaces — list mine
 router.get("/", asyncHandler(c.listMyWorkspaces));
+
+// GET /workspaces/invites/mine — pending invites for my email
+router.get("/invites/mine", asyncHandler(c.listMyInvites));
+
+// POST /workspaces/invites/:inviteId/accept — join from that list, no token
+router.post(
+  "/invites/:inviteId/accept",
+  validate(myInviteParamSchema, "params"),
+  asyncHandler(c.acceptInviteById)
+);
 
 // POST /workspaces/invites/accept — kept above /:workspaceId so it doesn't
 // get swallowed by the dynamic param route

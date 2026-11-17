@@ -17,8 +17,6 @@ import {
   ChangeRoleInput,
 } from "@/modules/workspace/workspace.schema";
 
-export const INVITE_EXPIRY_HOURS = 48;
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function generateRawTokenWithHash() {
@@ -312,7 +310,7 @@ export async function inviteMember(
   }
 
   const { rawToken, tokenHash } = generateRawTokenWithHash();
-  const expiresAt = new Date(Date.now() + INVITE_EXPIRY_HOURS * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + env.INVITE_EXPIRY_HOURS * 60 * 60 * 1000);
 
   // expire any old pending invite for this email and create a fresh one in same transaction
   const invite = await prisma.$transaction(async (tx) => {
@@ -358,19 +356,16 @@ export async function inviteMember(
 
 // ── Accept Invite ─────────────────────────────────────────────────────────────
 
-export async function acceptInvite(userId: string, input: AcceptInviteInput) {
-  const tokenHash = createHash("sha256").update(input.token).digest("hex");
+const joinInviteInclude = {
+  workspace: {
+    select: { workspaceId: true, name: true, slug: true, logoUrl: true, timezone: true },
+  },
+  role: { select: { roleId: true, name: true } },
+} satisfies Prisma.InviteInclude;
 
-  const invite = await prisma.invite.findUnique({
-    where: { tokenHash },
-    include: {
-      workspace: {
-        select: { workspaceId: true, name: true, slug: true, logoUrl: true, timezone: true },
-      },
-      role: { select: { roleId: true, name: true } },
-    },
-  });
+type InviteToJoin = Prisma.InviteGetPayload<{ include: typeof joinInviteInclude }>;
 
+async function joinFromInvite(userId: string, invite: InviteToJoin | null) {
   if (!invite || invite.status !== "PENDING" || invite.expiresAt < new Date()) {
     throw ApiError.badRequest(
       "INVALID_OR_EXPIRED_INVITE",
@@ -381,13 +376,20 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
   // invite email must match logged-in user's email (case-insensitive)
   const user = await prisma.user.findUnique({
     where: { userId },
-    select: { email: true },
+    select: { email: true, emailVerified: true },
   });
 
   if (!user || user.email.toLowerCase() !== invite.email.toLowerCase()) {
     throw ApiError.forbidden(
       "EMAIL_MISMATCH",
       "This invitation was sent to a different email address"
+    );
+  }
+
+  if (!user.emailVerified) {
+    throw ApiError.forbidden(
+      "EMAIL_NOT_VERIFIED",
+      "Verify your email before joining a workspace"
     );
   }
 
@@ -452,6 +454,66 @@ export async function acceptInvite(userId: string, input: AcceptInviteInput) {
     }
     throw err;
   }
+}
+
+// accept with the token from the email
+export async function acceptInvite(userId: string, input: AcceptInviteInput) {
+  const tokenHash = createHash("sha256").update(input.token).digest("hex");
+
+  const invite = await prisma.invite.findUnique({
+    where: { tokenHash },
+    include: joinInviteInclude,
+  });
+
+  return joinFromInvite(userId, invite);
+}
+
+// accept from the "you've been invited" list, no token needed. The invite's
+// email must equal the signed-in user's verified email, same rule as above.
+export async function acceptInviteById(userId: string, inviteId: string) {
+  const invite = await prisma.invite.findUnique({
+    where: { inviteId },
+    include: joinInviteInclude,
+  });
+
+  return joinFromInvite(userId, invite);
+}
+
+// pending invites addressed to the signed-in user's verified email
+export async function listMyInvites(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { userId },
+    select: { email: true, emailVerified: true },
+  });
+
+  if (!user || !user.emailVerified) return [];
+
+  const invites = await prisma.invite.findMany({
+    where: {
+      email: { equals: user.email, mode: "insensitive" },
+      status: "PENDING",
+      expiresAt: { gt: new Date() },
+      workspace: { members: { none: { userId } } },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      inviteId: true,
+      expiresAt: true,
+      createdAt: true,
+      workspace: { select: { workspaceId: true, name: true, slug: true, logoUrl: true } },
+      role: { select: { roleId: true, name: true } },
+      inviter: { select: { firstName: true, lastName: true } },
+    },
+  });
+
+  return invites.map((invite) => ({
+    inviteId: invite.inviteId,
+    workspace: invite.workspace,
+    role: invite.role,
+    invitedByName: `${invite.inviter.firstName}${invite.inviter.lastName ? ` ${invite.inviter.lastName}` : ""}`,
+    expiresAt: invite.expiresAt,
+    createdAt: invite.createdAt,
+  }));
 }
 
 // ── Invite preview (public) ───────────────────────────────────────────────────
@@ -715,7 +777,7 @@ export async function resendInvite(
   });
 
   const { rawToken, tokenHash } = generateRawTokenWithHash();
-  const expiresAt = new Date(Date.now() + INVITE_EXPIRY_HOURS * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + env.INVITE_EXPIRY_HOURS * 60 * 60 * 1000);
 
   await prisma.invite.update({
     where: { inviteId },

@@ -23,6 +23,7 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
   EMAIL_VERIFICATION_EXPIRES_IN_HOURS: z.coerce.number().int().positive().default(24),
   PASSWORD_RESET_EXPIRES_IN_MINUTES: z.coerce.number().int().positive().default(30),
+  INVITE_EXPIRY_HOURS: z.coerce.number().int().positive().default(48),
 });
 
 const parsed = envSchema.safeParse(process.env);

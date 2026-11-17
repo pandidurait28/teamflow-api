@@ -1,4 +1,4 @@
-import { INVITE_EXPIRY_HOURS } from "@/modules/workspace/workspace.service";
+import { env } from "@/config/env";
 
 function escapeHtml(str: string): string {
   return str
@@ -32,6 +32,6 @@ export function inviteEmailTemplate(
         Accept Invitation
       </a>
     </p>
-    <p>This link expires in ${INVITE_EXPIRY_HOURS} hours.</p>
+    <p>This link expires in ${env.INVITE_EXPIRY_HOURS} hours.</p>
   `;
 }

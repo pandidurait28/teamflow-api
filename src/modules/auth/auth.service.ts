@@ -249,6 +249,9 @@ export async function forgotPassword(email: string) {
   };
 
   if (!user || !user.isActive) {
+    if (env.NODE_ENV !== "production") {
+      console.warn(`[forgot-password] no active account for ${email}, nothing sent`);
+    }
     return genericResponse;
   }
 
@@ -277,6 +280,9 @@ export async function forgotPassword(email: string) {
       subject: "Reset your TeamFlow password",
       html: passwordResetEmailTemplate(resetUrl),
     });
+    if (env.NODE_ENV !== "production") {
+      console.log(`[forgot-password] reset email sent to ${user.email}`);
+    }
   } catch (err) {
     console.error("Failed to send password reset email:", err);
   }
