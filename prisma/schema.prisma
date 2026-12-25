@@ -25,6 +25,19 @@ enum TaskPriority {
   URGENT
 }
 
+enum TaskType {
+  EPIC
+  STORY
+  TASK
+  BUG
+}
+
+enum SprintStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+}
+
 enum NotificationType {
   TASK_ASSIGNED
   COMMENT_ADDED
@@ -210,15 +223,19 @@ model RolePermission {
 // PROJECTS
 // ============================================================================
 model Project {
-  projectId   String   @id @default(uuid()) @map("project_id")
-  workspaceId String   @map("workspace_id")
-  createdBy   String   @map("created_by")
-  name        String
-  description String?
-  status      String   @default("active")
-  isArchived  Boolean  @default(false) @map("is_archived")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  projectId      String   @id @default(uuid()) @map("project_id")
+  workspaceId    String   @map("workspace_id")
+  createdBy      String   @map("created_by")
+  name           String
+  // prefix of its ticket numbers, the CP in CP-12
+  key            String   @db.VarChar(10)
+  // number of the newest ticket, only goes up so a number is never reused
+  lastTaskNumber Int      @default(0) @map("last_task_number")
+  description    String?
+  status         String   @default("active")
+  isArchived     Boolean  @default(false) @map("is_archived")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
   workspace Workspace       @relation(fields: [workspaceId], references: [workspaceId], onDelete: Cascade)
   creator   User            @relation("ProjectCreator", fields: [createdBy], references: [userId])
@@ -227,7 +244,9 @@ model Project {
   boards    Board[]
   tasks     Task[]
   labels    Label[]
+  sprints   Sprint[]
 
+  @@unique([workspaceId, key])
   @@index([workspaceId])
   @@map("projects")
 }
@@ -301,37 +320,84 @@ model Column {
 }
 
 // ============================================================================
+// SPRINTS
+// ============================================================================
+model Sprint {
+  sprintId        String       @id @default(uuid()) @map("sprint_id")
+  projectId       String       @map("project_id")
+  name            String
+  goal            String?
+  status          SprintStatus @default(PLANNED)
+  startDate       DateTime?    @map("start_date")
+  endDate         DateTime?    @map("end_date")
+  // what the team took on, saved when the sprint starts
+  committedCount  Int?         @map("committed_count")
+  committedPoints Int?         @map("committed_points")
+  // what got done, saved when the sprint is completed
+  completedCount  Int?         @map("completed_count")
+  completedPoints Int?         @map("completed_points")
+  completedAt     DateTime?    @map("completed_at")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+  tasks   Task[]
+
+  @@index([projectId, status])
+  @@map("sprints")
+}
+
+// ============================================================================
 // TASKS
 // ============================================================================
 model Task {
-  taskId      String       @id @default(uuid()) @map("task_id")
-  columnId    String       @map("column_id")
+  taskId          String       @id @default(uuid()) @map("task_id")
+  columnId        String       @map("column_id")
   // Denormalized on purpose: avoids a 3-table join (column -> board -> project)
   // for every "tasks in this project" query (dashboard, search, filters).
-  projectId   String       @map("project_id")
-  assigneeId  String?      @map("assignee_id")
-  createdBy   String       @map("created_by")
-  title       String
-  description String?
-  priority    TaskPriority @default(MEDIUM)
-  dueDate     DateTime?    @map("due_date")
-  position    Int
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  projectId       String       @map("project_id")
+  assigneeId      String?      @map("assignee_id")
+  createdBy       String       @map("created_by")
+  // the 12 in CP-12
+  number          Int
+  type            TaskType     @default(TASK)
+  // the epic this ticket belongs to, an epic itself never has one
+  epicId          String?      @map("epic_id")
+  title           String
+  description     String?
+  priority        TaskPriority @default(MEDIUM)
+  dueDate         DateTime?    @map("due_date")
+  // order inside its column on the board
+  position        Int
+  // null = backlog, epics are never in a sprint
+  sprintId        String?      @map("sprint_id")
+  storyPoints     Int?         @map("story_points")
+  // order inside its sprint or the backlog, only the order counts so gaps are fine
+  backlogPosition Int          @default(0) @map("backlog_position")
+  // when it reached the last column, empty while it is open
+  completedAt     DateTime?    @map("completed_at")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
 
   column      Column        @relation(fields: [columnId], references: [columnId], onDelete: Cascade)
   project     Project       @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
   assignee    User?         @relation("TaskAssignee", fields: [assigneeId], references: [userId])
   creator     User          @relation("TaskCreator", fields: [createdBy], references: [userId])
+  epic        Task?         @relation("EpicTasks", fields: [epicId], references: [taskId], onDelete: SetNull)
+  epicTasks   Task[]        @relation("EpicTasks")
+  sprint      Sprint?       @relation(fields: [sprintId], references: [sprintId], onDelete: SetNull)
   labels      TaskLabel[]
   checklists  Checklist[]
   comments    Comment[]
   attachments Attachment[]
   history     TaskHistory[]
 
+  @@unique([projectId, number])
   @@index([columnId])
   @@index([projectId])
   @@index([assigneeId])
+  @@index([epicId])
+  @@index([sprintId])
   @@map("tasks")
 }
 

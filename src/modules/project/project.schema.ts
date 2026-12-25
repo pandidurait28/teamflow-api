@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROJECT_KEY_PATTERN } from "@/modules/project/project-key";
 
 // project status values
 export const PROJECT_STATUSES = ["active", "on_hold", "completed"] as const;
@@ -15,6 +16,12 @@ const descriptionValidator = z
   .string()
   .trim()
   .max(2000, "Description must be at most 2000 characters");
+
+const keyValidator = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(PROJECT_KEY_PATTERN, "Key must be 2 to 10 letters or digits and start with a letter");
 
 const colorValidator = z
   .string()
@@ -67,6 +74,8 @@ export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;
 // create project
 export const createProjectSchema = z.object({
   name: nameValidator,
+  // made from the name when left out
+  key: keyValidator.optional(),
   description: descriptionValidator.optional(),
 });
 
@@ -76,6 +85,7 @@ export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export const updateProjectSchema = z
   .object({
     name: nameValidator.optional(),
+    key: keyValidator.optional(),
     description: descriptionValidator.nullable().optional(),
     status: z.enum(PROJECT_STATUSES).optional(),
     isArchived: z.boolean().optional(),

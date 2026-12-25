@@ -11,6 +11,12 @@ import workspaceRoutes from "@/modules/workspace/workspace.routes";
 import projectRoutes from "@/modules/project/project.routes";
 import taskRoutes from "@/modules/task/task.routes";
 import roleRoutes from "@/modules/role/role.routes";
+import sprintRoutes from "@/modules/sprint/sprint.routes";
+import commentRoutes from "@/modules/comment/comment.routes";
+import checklistRoutes from "@/modules/checklist/checklist.routes";
+import attachmentRoutes from "@/modules/attachment/attachment.routes";
+import notificationRoutes from "@/modules/notification/notification.routes";
+import overviewRoutes from "@/modules/overview/overview.routes";
 
 
 export function createApp() {
@@ -35,6 +41,12 @@ export function createApp() {
     app.use("/api/workspaces/:workspaceId/roles", roleRoutes);
     app.use("/api/workspaces/:workspaceId/projects", projectRoutes);
     app.use("/api/workspaces/:workspaceId/projects/:projectId/tasks", taskRoutes);
+    app.use("/api/workspaces/:workspaceId/projects/:projectId/sprints", sprintRoutes);
+    app.use("/api/workspaces/:workspaceId/projects/:projectId/tasks/:taskId/comments", commentRoutes);
+    app.use("/api/workspaces/:workspaceId/projects/:projectId/tasks/:taskId/checklists", checklistRoutes);
+    app.use("/api/workspaces/:workspaceId/projects/:projectId/tasks/:taskId/attachments", attachmentRoutes);
+    app.use("/api/workspaces/:workspaceId/overview", overviewRoutes);
+    app.use("/api/notifications", notificationRoutes);
 
     app.use(notFound);
     app.use(errorHandler);

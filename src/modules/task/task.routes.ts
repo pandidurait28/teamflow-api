@@ -11,6 +11,7 @@ import {
   createTaskSchema,
   updateTaskSchema,
   moveTaskSchema,
+  planTaskSchema,
 } from "@/modules/task/task.schema";
 
 // mounted at /workspaces/:workspaceId/projects/:projectId/tasks
@@ -43,6 +44,14 @@ router.get(
   asyncHandler(c.getTask)
 );
 
+// task history
+router.get(
+  "/:taskId/history",
+  validate(taskParamSchema, "params"),
+  requirePermission(P.taskRead),
+  asyncHandler(c.listTaskHistory)
+);
+
 // update task
 router.patch(
   "/:taskId",
@@ -57,6 +66,14 @@ router.patch(
   validate({ params: taskParamSchema, body: moveTaskSchema }),
   requirePermission(P.taskMove),
   asyncHandler(c.moveTask)
+);
+
+// plan task, sprint and order in the backlog
+router.patch(
+  "/:taskId/plan",
+  validate({ params: taskParamSchema, body: planTaskSchema }),
+  requirePermission(P.taskUpdate),
+  asyncHandler(c.planTask)
 );
 
 // delete task

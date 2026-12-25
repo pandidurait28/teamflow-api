@@ -3,6 +3,8 @@ import { Access, can } from "@/modules/rbac/access";
 import { P } from "@/modules/rbac/permissions.registry";
 import { prisma } from "@/lib/prisma";
 import { ApiError } from "@/utils/ApiError";
+import { freeKeyFor } from "@/modules/project/project-key";
+import { fillCompletedAt } from "@/modules/sprint/planning";
 import {
   CreateProjectInput,
   UpdateProjectInput,
@@ -29,6 +31,7 @@ const DEFAULT_COLUMNS = [
 const summarySelect = {
   projectId: true,
   name: true,
+  key: true,
   description: true,
   status: true,
   isArchived: true,
@@ -52,6 +55,8 @@ type DetailSource = Prisma.ProjectGetPayload<{ include: typeof detailInclude }>;
 export interface ProjectSummary {
   projectId: string;
   name: string;
+  // prefix of its ticket numbers
+  key: string;
   description: string | null;
   status: string;
   isArchived: boolean;
@@ -79,6 +84,7 @@ function toSummary(p: SummarySource): ProjectSummary {
   return {
     projectId: p.projectId,
     name: p.name,
+    key: p.key,
     description: p.description,
     status: p.status,
     isArchived: p.isArchived,
@@ -159,6 +165,16 @@ async function assertNameFree(workspaceId: string, name: string, excludeProjectI
   }
 }
 
+async function assertKeyFree(workspaceId: string, key: string, excludeProjectId?: string) {
+  const clash = await prisma.project.findFirst({
+    where: { workspaceId, key, ...(excludeProjectId ? { NOT: { projectId: excludeProjectId } } : {}) },
+    select: { name: true },
+  });
+  if (clash) {
+    throw ApiError.conflict("PROJECT_KEY_TAKEN", `The key ${key} is already used by ${clash.name}`);
+  }
+}
+
 async function loadDetail(projectId: string, isMember: boolean) {
   const project = await prisma.project.findUnique({ where: { projectId }, include: detailInclude });
   if (!project) throw ApiError.notFound("PROJECT_NOT_FOUND", "Project not found");
@@ -184,12 +200,14 @@ export async function createProject(
   input: CreateProjectInput
 ): Promise<ProjectDetail> {
   await assertNameFree(workspaceId, input.name);
+  if (input.key) await assertKeyFree(workspaceId, input.key);
 
   const project = await prisma.project.create({
     data: {
       workspaceId,
       createdBy: userId,
       name: input.name,
+      key: input.key ?? (await freeKeyFor(workspaceId, input.name)),
       description: input.description || null,
       members: { create: { userId } },
       boards: {
@@ -241,11 +259,13 @@ export async function updateProject(
 ): Promise<ProjectDetail> {
   await assertProjectInWorkspace(workspaceId, projectId);
   if (input.name !== undefined) await assertNameFree(workspaceId, input.name, projectId);
+  if (input.key !== undefined) await assertKeyFree(workspaceId, input.key, projectId);
 
   await prisma.project.update({
     where: { projectId },
     data: {
       name: input.name,
+      key: input.key,
       description: input.description === undefined ? undefined : input.description || null,
       status: input.status,
       isArchived: input.isArchived,
@@ -541,11 +561,12 @@ export async function reorderColumns(
     throw ApiError.badRequest("INVALID_COLUMN_ORDER", "columnIds must list every column of the board exactly once");
   }
 
-  await prisma.$transaction(
-    input.columnIds.map((columnId, position) =>
-      prisma.column.update({ where: { columnId }, data: { position } })
-    )
-  );
+  await prisma.$transaction(async (tx) => {
+    for (const [position, columnId] of input.columnIds.entries()) {
+      await tx.column.update({ where: { columnId }, data: { position } });
+    }
+    await fillCompletedAt(tx, projectId);
+  });
 
   const columns = await prisma.column.findMany({
     where: { boardId: board.boardId },
@@ -581,5 +602,6 @@ export async function deleteColumn(workspaceId: string, projectId: string, colum
     for (const [position, c] of rest.entries()) {
       await tx.column.update({ where: { columnId: c.columnId }, data: { position } });
     }
+    await fillCompletedAt(tx, projectId);
   });
 }

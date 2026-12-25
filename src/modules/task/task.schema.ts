@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const TASK_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
 
+export const TASK_TYPES = ["EPIC", "STORY", "TASK", "BUG"] as const;
+
 const uuid = (label: string) => z.string().uuid(`${label} must be a UUID`);
 
 const titleValidator = z
@@ -22,6 +24,12 @@ const dueDateValidator = z
     message: "Due date must be a valid date like 2026-11-10",
   })
   .transform((v) => new Date(v.slice(0, 10)));
+
+const storyPointsValidator = z
+  .number()
+  .int("Story points must be a whole number")
+  .min(0, "Story points must be 0 or more")
+  .max(100, "Story points must be at most 100");
 
 const labelIdsValidator = z.array(uuid("labelId")).max(20, "A task can have at most 20 labels");
 
@@ -45,6 +53,10 @@ export const createTaskSchema = z.object({
   columnId: uuid("columnId"),
   title: titleValidator,
   description: descriptionValidator.optional(),
+  type: z.enum(TASK_TYPES).optional(),
+  epicId: uuid("epicId").nullable().optional(),
+  sprintId: uuid("sprintId").nullable().optional(),
+  storyPoints: storyPointsValidator.nullable().optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
   dueDate: dueDateValidator.nullable().optional(),
   assigneeId: uuid("assigneeId").nullable().optional(),
@@ -58,6 +70,10 @@ export const updateTaskSchema = z
   .object({
     title: titleValidator.optional(),
     description: descriptionValidator.nullable().optional(),
+    type: z.enum(TASK_TYPES).optional(),
+    epicId: uuid("epicId").nullable().optional(),
+    sprintId: uuid("sprintId").nullable().optional(),
+    storyPoints: storyPointsValidator.nullable().optional(),
     priority: z.enum(TASK_PRIORITIES).optional(),
     dueDate: dueDateValidator.nullable().optional(),
     assigneeId: uuid("assigneeId").nullable().optional(),
@@ -76,3 +92,11 @@ export const moveTaskSchema = z.object({
 });
 
 export type MoveTaskInput = z.infer<typeof moveTaskSchema>;
+
+// plan task: put it in a sprint or the backlog (null), in front of another ticket or at the end (null)
+export const planTaskSchema = z.object({
+  sprintId: uuid("sprintId").nullable(),
+  beforeTaskId: uuid("beforeTaskId").nullable(),
+});
+
+export type PlanTaskInput = z.infer<typeof planTaskSchema>;

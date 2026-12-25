@@ -6,6 +6,7 @@ import {
   CreateTaskInput,
   UpdateTaskInput,
   MoveTaskInput,
+  PlanTaskInput,
 } from "@/modules/task/task.schema";
 
 // list tasks
@@ -29,6 +30,18 @@ export async function getTask(req: Request<TaskParam>, res: Response) {
     req.access!
   );
   res.status(200).json(task);
+}
+
+// task history
+export async function listTaskHistory(req: Request<TaskParam>, res: Response) {
+  const history = await taskService.listTaskHistory(
+    req.params.workspaceId,
+    req.params.projectId,
+    req.params.taskId,
+    req.user!.userId,
+    req.access!
+  );
+  res.status(200).json(history);
 }
 
 // create task
@@ -68,6 +81,22 @@ export async function moveTask(
   res: Response
 ) {
   const task = await taskService.moveTask(
+    req.params.workspaceId,
+    req.params.projectId,
+    req.params.taskId,
+    req.user!.userId,
+    req.access!,
+    req.body
+  );
+  res.status(200).json(task);
+}
+
+// plan task
+export async function planTask(
+  req: Request<TaskParam, unknown, PlanTaskInput>,
+  res: Response
+) {
+  const task = await taskService.planTask(
     req.params.workspaceId,
     req.params.projectId,
     req.params.taskId,

@@ -38,6 +38,7 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       P.projectMemberRemove,
       P.labelManage,
       P.columnManage,
+      P.sprintManage,
       P.taskRead,
       P.taskCreate,
       P.taskUpdate,

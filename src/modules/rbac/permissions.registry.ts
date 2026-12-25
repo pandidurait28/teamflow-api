@@ -23,6 +23,7 @@ export const P = {
   projectMemberRemove: "project_member:remove",
   labelManage: "label:manage",
   columnManage: "column:manage",
+  sprintManage: "sprint:manage",
 
   taskRead: "task:read",
   taskCreate: "task:create",
@@ -59,6 +60,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   "project_member:remove": "Remove other people from a project",
   "label:manage": "Create, edit and delete labels",
   "column:manage": "Create, edit, reorder and delete board columns",
+  "sprint:manage": "Create, edit, start, complete and delete sprints",
 
   "task:read": "See tasks",
   "task:create": "Create tasks",
