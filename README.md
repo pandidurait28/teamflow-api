@@ -2,6 +2,8 @@
 
 REST API for TeamFlow, a project management app with workspaces, Kanban boards, sprints and role-based access control. The React frontend lives in [teamflow-client](https://github.com/pandidurait28/teamflow-client).
 
+![TeamFlow sprint board](https://raw.githubusercontent.com/pandidurait28/teamflow-client/main/docs/screenshots/board.png)
+
 ## Highlights
 
 - **Authentication:** email and password with email verification and password reset. Access tokens are short-lived JWTs. Refresh tokens are random, stored hashed, rotated on every use and kept in an httpOnly cookie. Reusing an old token signs that user out on every device.
