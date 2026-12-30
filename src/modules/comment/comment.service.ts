@@ -71,7 +71,6 @@ export async function listComments(
   return comments.map(toComment);
 }
 
-// create comment or reply
 export async function createComment(
   workspaceId: string,
   projectId: string,

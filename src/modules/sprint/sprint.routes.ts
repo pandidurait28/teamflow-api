@@ -20,7 +20,6 @@ const router = Router({ mergeParams: true });
 
 router.use(authenticate);
 
-// list sprints
 router.get(
   "/",
   validate(projectTasksParamSchema, "params"),
@@ -28,7 +27,6 @@ router.get(
   asyncHandler(c.listSprints)
 );
 
-// create sprint
 router.post(
   "/",
   validate({ params: projectTasksParamSchema, body: createSprintSchema }),
@@ -36,7 +34,6 @@ router.post(
   asyncHandler(c.createSprint)
 );
 
-// update sprint
 router.patch(
   "/:sprintId",
   validate({ params: sprintParamSchema, body: updateSprintSchema }),
@@ -44,7 +41,6 @@ router.patch(
   asyncHandler(c.updateSprint)
 );
 
-// start sprint
 router.post(
   "/:sprintId/start",
   validate({ params: sprintParamSchema, body: startSprintSchema }),
@@ -52,7 +48,6 @@ router.post(
   asyncHandler(c.startSprint)
 );
 
-// complete sprint
 router.post(
   "/:sprintId/complete",
   validate({ params: sprintParamSchema, body: completeSprintSchema }),
@@ -60,7 +55,6 @@ router.post(
   asyncHandler(c.completeSprint)
 );
 
-// delete sprint
 router.delete(
   "/:sprintId",
   validate(sprintParamSchema, "params"),

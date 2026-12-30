@@ -18,9 +18,10 @@ import attachmentRoutes from "@/modules/attachment/attachment.routes";
 import notificationRoutes from "@/modules/notification/notification.routes";
 import overviewRoutes from "@/modules/overview/overview.routes";
 
-
 export function createApp() {
     const app = express();
+    // behind a hosting proxy, so req.ip is the client and not the load balancer
+    app.set("trust proxy", 1);
     app.use(helmet());
     app.use(
         cors({
@@ -32,7 +33,6 @@ export function createApp() {
     app.use(cookieParser());
     app.use(morgan(env.NODE_ENV === "development" ? "dev" : "combined"));
 
-    // Unauthenticated health check
     app.get("/health", (_req: Request, res: Response) => {
         res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
     });

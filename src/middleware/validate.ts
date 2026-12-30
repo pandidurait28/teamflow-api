@@ -42,7 +42,6 @@ export function validate(
       return next();
     }
 
-    // normal single schema path
     setParsed(req, target, (schemaOrMap as ZodTypeAny).parse(req[target]));
     next();
   };

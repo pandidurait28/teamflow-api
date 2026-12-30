@@ -4,7 +4,7 @@ import { env } from "@/config/env";
 
 const adapter = new PrismaPg({ connectionString: env.DATABASE_URL });
 
-// Prevents multiple PrismaClient instances during dev hot-reload (tsx watch).
+// one client across tsx watch reloads in development
 declare global {
   var __prisma: PrismaClient | undefined;
 }

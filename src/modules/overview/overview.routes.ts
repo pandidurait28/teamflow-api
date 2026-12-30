@@ -14,7 +14,6 @@ const router = Router({ mergeParams: true });
 
 router.use(authenticate);
 
-// my tasks
 router.get(
   "/my-tasks",
   validate({ params: workspaceParamSchema, query: myTasksQuerySchema }),
@@ -22,7 +21,6 @@ router.get(
   asyncHandler(c.listMyTasks)
 );
 
-// search projects and tasks
 router.get(
   "/search",
   validate({ params: workspaceParamSchema, query: searchQuerySchema }),
@@ -30,7 +28,6 @@ router.get(
   asyncHandler(c.search)
 );
 
-// dashboard summary
 router.get(
   "/summary",
   validate({ params: workspaceParamSchema, query: summaryQuerySchema }),

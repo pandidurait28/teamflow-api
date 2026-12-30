@@ -15,8 +15,6 @@ import { CreateTaskInput, UpdateTaskInput, MoveTaskInput, PlanTaskInput } from "
 
 const HISTORY_LIMIT = 200;
 
-// shapes
-
 export const userBrief = {
   userId: true,
   firstName: true,
@@ -102,8 +100,6 @@ function toDetail(t: DetailSource) {
 
 export type TaskCardItem = ReturnType<typeof toCard>;
 export type TaskDetailItem = ReturnType<typeof toDetail>;
-
-// helpers
 
 export const fullName = (u: { firstName: string; lastName: string | null }) =>
   [u.firstName, u.lastName].filter(Boolean).join(" ");
@@ -209,8 +205,6 @@ async function notifyAssigned(
   });
 }
 
-// tasks
-
 // list every task of a project, board order
 export async function listTasks(
   workspaceId: string,
@@ -227,7 +221,6 @@ export async function listTasks(
   return tasks.map(toCard);
 }
 
-// get task
 export async function getTask(
   workspaceId: string,
   projectId: string,
@@ -427,7 +420,6 @@ export async function updateTask(
     }
   }
 
-  // nothing really changed
   if (history.length === 0 && !sprintChanged) return toDetail(existing);
 
   const updated = await prisma.$transaction(async (tx) => {

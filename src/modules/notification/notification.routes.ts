@@ -13,16 +13,12 @@ const router = Router();
 
 router.use(authenticate);
 
-// list notifications
 router.get("/", validate(listNotificationsQuerySchema, "query"), asyncHandler(c.listNotifications));
 
-// unread count
 router.get("/unread-count", asyncHandler(c.countUnread));
 
-// mark all as read
 router.post("/read-all", asyncHandler(c.markAllRead));
 
-// mark one as read
 router.post(
   "/:notificationId/read",
   validate(notificationParamSchema, "params"),

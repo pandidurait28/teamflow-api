@@ -26,8 +26,6 @@ const DEFAULT_COLUMNS = [
   { name: "Done", position: 2, color: "#22c55e" },
 ];
 
-// shapes
-
 const summarySelect = {
   projectId: true,
   name: true,
@@ -112,8 +110,6 @@ function toDetail(p: DetailSource, isMember: boolean): ProjectDetail {
   };
 }
 
-// helpers
-
 function isUniqueError(err: unknown) {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
@@ -191,8 +187,6 @@ async function getBoard(projectId: string) {
   return board;
 }
 
-// projects
-
 // create project with default board and columns
 export async function createProject(
   workspaceId: string,
@@ -220,7 +214,6 @@ export async function createProject(
   return toDetail(project, true);
 }
 
-// list projects
 export async function listProjects(
   workspaceId: string,
   userId: string,
@@ -239,7 +232,6 @@ export async function listProjects(
   return projects.map(toSummary);
 }
 
-// get project
 export async function getProject(
   workspaceId: string,
   projectId: string,
@@ -250,7 +242,6 @@ export async function getProject(
   return loadDetail(projectId, member);
 }
 
-// update project
 export async function updateProject(
   workspaceId: string,
   projectId: string,
@@ -275,13 +266,10 @@ export async function updateProject(
   return loadDetail(projectId, await isProjectMember(projectId, userId));
 }
 
-// delete project
 export async function deleteProject(workspaceId: string, projectId: string): Promise<void> {
   await assertProjectInWorkspace(workspaceId, projectId);
   await prisma.project.delete({ where: { projectId } });
 }
-
-// project members
 
 export interface ProjectMemberItem {
   userId: string;
@@ -302,7 +290,6 @@ const memberUserSelect = {
   avatarUrl: true,
 } satisfies Prisma.UserSelect;
 
-// list project members
 export async function listProjectMembers(
   workspaceId: string,
   projectId: string,
@@ -335,7 +322,6 @@ export async function listProjectMembers(
   }));
 }
 
-// add project member
 export async function addProjectMember(
   workspaceId: string,
   projectId: string,
@@ -425,8 +411,6 @@ export async function removeProjectMember(
   ]);
 }
 
-// labels
-
 const labelSelect = { labelId: true, name: true, color: true } satisfies Prisma.LabelSelect;
 
 async function assertLabelNameFree(projectId: string, name: string, excludeLabelId?: string) {
@@ -446,7 +430,6 @@ async function findLabel(projectId: string, labelId: string) {
   if (!label) throw ApiError.notFound("LABEL_NOT_FOUND", "Label not found");
 }
 
-// list labels
 export async function listLabels(
   workspaceId: string,
   projectId: string,
@@ -457,14 +440,12 @@ export async function listLabels(
   return prisma.label.findMany({ where: { projectId }, orderBy: { name: "asc" }, select: labelSelect });
 }
 
-// create label
 export async function createLabel(workspaceId: string, projectId: string, input: CreateLabelInput) {
   await assertProjectInWorkspace(workspaceId, projectId);
   await assertLabelNameFree(projectId, input.name);
   return prisma.label.create({ data: { projectId, ...input }, select: labelSelect });
 }
 
-// update label
 export async function updateLabel(
   workspaceId: string,
   projectId: string,
@@ -477,14 +458,11 @@ export async function updateLabel(
   return prisma.label.update({ where: { labelId }, data: input, select: labelSelect });
 }
 
-// delete label
 export async function deleteLabel(workspaceId: string, projectId: string, labelId: string) {
   await assertProjectInWorkspace(workspaceId, projectId);
   await findLabel(projectId, labelId);
   await prisma.label.delete({ where: { labelId } });
 }
-
-// columns
 
 async function findColumn(projectId: string, columnId: string) {
   const column = await prisma.column.findFirst({
@@ -524,7 +502,6 @@ export async function createColumn(
   return toColumn(column);
 }
 
-// update column
 export async function updateColumn(
   workspaceId: string,
   projectId: string,

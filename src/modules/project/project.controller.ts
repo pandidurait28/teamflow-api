@@ -17,7 +17,6 @@ import {
   ReorderColumnsInput,
 } from "@/modules/project/project.schema";
 
-// create project
 export async function createProject(
   req: Request<WorkspaceParam, unknown, CreateProjectInput>,
   res: Response
@@ -26,7 +25,6 @@ export async function createProject(
   res.status(201).json(project);
 }
 
-// list projects
 export async function listProjects(req: Request<WorkspaceParam>, res: Response) {
   const { archived } = req.query as unknown as ListProjectsQuery;
   const projects = await projectService.listProjects(
@@ -38,7 +36,6 @@ export async function listProjects(req: Request<WorkspaceParam>, res: Response) 
   res.status(200).json(projects);
 }
 
-// get project
 export async function getProject(req: Request<ProjectParam>, res: Response) {
   const project = await projectService.getProject(
     req.params.workspaceId,
@@ -49,7 +46,6 @@ export async function getProject(req: Request<ProjectParam>, res: Response) {
   res.status(200).json(project);
 }
 
-// update project
 export async function updateProject(
   req: Request<ProjectParam, unknown, UpdateProjectInput>,
   res: Response
@@ -63,13 +59,11 @@ export async function updateProject(
   res.status(200).json(project);
 }
 
-// delete project
 export async function deleteProject(req: Request<ProjectParam>, res: Response) {
   await projectService.deleteProject(req.params.workspaceId, req.params.projectId);
   res.status(204).send();
 }
 
-// list project members
 export async function listProjectMembers(req: Request<ProjectParam>, res: Response) {
   const members = await projectService.listProjectMembers(
     req.params.workspaceId,
@@ -80,7 +74,6 @@ export async function listProjectMembers(req: Request<ProjectParam>, res: Respon
   res.status(200).json(members);
 }
 
-// add project member
 export async function addProjectMember(
   req: Request<ProjectParam, unknown, AddProjectMemberInput>,
   res: Response
@@ -94,7 +87,6 @@ export async function addProjectMember(
   res.status(201).json(member);
 }
 
-// remove project member
 export async function removeProjectMember(req: Request<ProjectMemberParam>, res: Response) {
   await projectService.removeProjectMember(
     req.params.workspaceId,
@@ -106,7 +98,6 @@ export async function removeProjectMember(req: Request<ProjectMemberParam>, res:
   res.status(204).send();
 }
 
-// list labels
 export async function listLabels(req: Request<ProjectParam>, res: Response) {
   const labels = await projectService.listLabels(
     req.params.workspaceId,
@@ -117,7 +108,6 @@ export async function listLabels(req: Request<ProjectParam>, res: Response) {
   res.status(200).json(labels);
 }
 
-// create label
 export async function createLabel(
   req: Request<ProjectParam, unknown, CreateLabelInput>,
   res: Response
@@ -126,7 +116,6 @@ export async function createLabel(
   res.status(201).json(label);
 }
 
-// update label
 export async function updateLabel(
   req: Request<LabelParam, unknown, UpdateLabelInput>,
   res: Response
@@ -140,13 +129,11 @@ export async function updateLabel(
   res.status(200).json(label);
 }
 
-// delete label
 export async function deleteLabel(req: Request<LabelParam>, res: Response) {
   await projectService.deleteLabel(req.params.workspaceId, req.params.projectId, req.params.labelId);
   res.status(204).send();
 }
 
-// create column
 export async function createColumn(
   req: Request<ProjectParam, unknown, CreateColumnInput>,
   res: Response
@@ -155,7 +142,6 @@ export async function createColumn(
   res.status(201).json(column);
 }
 
-// update column
 export async function updateColumn(
   req: Request<ColumnParam, unknown, UpdateColumnInput>,
   res: Response
@@ -169,7 +155,6 @@ export async function updateColumn(
   res.status(200).json(column);
 }
 
-// reorder columns
 export async function reorderColumns(
   req: Request<ProjectParam, unknown, ReorderColumnsInput>,
   res: Response
@@ -182,7 +167,6 @@ export async function reorderColumns(
   res.status(200).json(columns);
 }
 
-// delete column
 export async function deleteColumn(req: Request<ColumnParam>, res: Response) {
   await projectService.deleteColumn(req.params.workspaceId, req.params.projectId, req.params.columnId);
   res.status(204).send();

@@ -18,7 +18,6 @@ const router = Router({ mergeParams: true });
 
 router.use(authenticate);
 
-// list comments
 router.get(
   "/",
   validate(taskParamSchema, "params"),
@@ -26,7 +25,6 @@ router.get(
   asyncHandler(c.listComments)
 );
 
-// create comment
 router.post(
   "/",
   validate({ params: taskParamSchema, body: createCommentSchema }),
@@ -34,7 +32,6 @@ router.post(
   asyncHandler(c.createComment)
 );
 
-// update comment
 router.patch(
   "/:commentId",
   validate({ params: commentParamSchema, body: updateCommentSchema }),
@@ -42,7 +39,6 @@ router.patch(
   asyncHandler(c.updateComment)
 );
 
-// delete comment
 router.delete(
   "/:commentId",
   validate(commentParamSchema, "params"),

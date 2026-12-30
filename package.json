@@ -1,19 +1,24 @@
 {
   "name": "teamflow-api",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "REST API for TeamFlow, a project management app with workspaces, sprints, boards and role-based access control.",
+  "main": "dist/server.js",
+  "license": "MIT",
+  "author": "Pandidurai",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "type": "commonjs",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc && tsc-alias",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
@@ -41,6 +46,7 @@
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.9.9",
     "prisma": "7.10.0",
+    "tsc-alias": "^1.9.13",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }

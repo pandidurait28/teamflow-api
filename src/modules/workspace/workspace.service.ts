@@ -17,16 +17,11 @@ import {
   ChangeRoleInput,
 } from "@/modules/workspace/workspace.schema";
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
 function generateRawTokenWithHash() {
   const rawToken = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
   return { rawToken, tokenHash };
 }
-
-
-// ── WorkspaceMembership mapper ────────────────────────────────────────────────
 
 export type WorkspaceMembership = {
   workspaceId: string;
@@ -83,12 +78,9 @@ export function toWorkspaceMembership(
   };
 }
 
-// ── Slug availability ─────────────────────────────────────────────────────────
-
 export async function checkSlugAvailable(
   slug: string
 ): Promise<{ available: boolean; reason?: "TAKEN" | "RESERVED" | "INVALID" }> {
-  // Validate shape
   const valid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length >= 2 && slug.length <= 50;
   if (!valid) return { available: false, reason: "INVALID" };
 
@@ -102,8 +94,6 @@ export async function checkSlugAvailable(
   if (taken) return { available: false, reason: "TAKEN" };
   return { available: true };
 }
-
-// ── Create Workspace ──────────────────────────────────────────────────────────
 
 export async function createWorkspace(
   ownerId: string,
@@ -164,8 +154,6 @@ export async function createWorkspace(
   }
 }
 
-// ── List My Workspaces ────────────────────────────────────────────────────────
-
 export async function listMyWorkspaces(userId: string): Promise<WorkspaceMembership[]> {
   const memberships = await prisma.workspaceMember.findMany({
     where: { userId },
@@ -192,8 +180,6 @@ export async function listMyWorkspaces(userId: string): Promise<WorkspaceMembers
     toWorkspaceMembership(workspace, userId, role, joinedAt, catalogKeys)
   );
 }
-
-// ── Get Single Workspace ──────────────────────────────────────────────────────
 
 export async function getWorkspace(
   workspaceId: string,
@@ -231,8 +217,6 @@ export async function getWorkspace(
   );
 }
 
-// ── Update Workspace ──────────────────────────────────────────────────────────
-
 export async function updateWorkspace(
   workspaceId: string,
   userId: string,
@@ -265,8 +249,6 @@ export async function updateWorkspace(
     await listCatalogKeys()
   );
 }
-
-// ── Invite Member ─────────────────────────────────────────────────────────────
 
 export async function inviteMember(
   workspaceId: string,
@@ -353,8 +335,6 @@ export async function inviteMember(
     emailSent,
   };
 }
-
-// ── Accept Invite ─────────────────────────────────────────────────────────────
 
 const joinInviteInclude = {
   workspace: {
@@ -516,8 +496,6 @@ export async function listMyInvites(userId: string) {
   }));
 }
 
-// ── Invite preview (public) ───────────────────────────────────────────────────
-
 export async function getInvitePreview(rawToken: string) {
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
 
@@ -549,8 +527,6 @@ export async function getInvitePreview(rawToken: string) {
     expiresAt: invite.expiresAt,
   };
 }
-
-// ── List Members ──────────────────────────────────────────────────────────────
 
 export async function listMembers(workspaceId: string) {
   const workspace = await prisma.workspace.findUnique({
@@ -591,8 +567,6 @@ export async function listMembers(workspaceId: string) {
     isOwner: user.userId === workspace.ownerId,
   }));
 }
-
-// ── Remove Member ─────────────────────────────────────────────────────────────
 
 export async function removeMember(
   workspaceId: string,
@@ -635,8 +609,6 @@ export async function removeMember(
     where: { workspaceId_userId: { workspaceId, userId: targetUserId } },
   });
 }
-
-// ── Change Member Role ────────────────────────────────────────────────────────
 
 export async function changeMemberRole(
   workspaceId: string,
@@ -690,8 +662,6 @@ export async function changeMemberRole(
   return updated;
 }
 
-// ── List Pending Invites ──────────────────────────────────────────────────────
-
 export async function listInvites(workspaceId: string) {
   const invites = await prisma.invite.findMany({
     where: {
@@ -720,8 +690,6 @@ export async function listInvites(workspaceId: string) {
   }));
 }
 
-// ── Revoke Invite ─────────────────────────────────────────────────────────────
-
 export async function revokeInvite(
   workspaceId: string,
   inviteId: string,
@@ -743,8 +711,6 @@ export async function revokeInvite(
     data: { status: "REVOKED" },
   });
 }
-
-// ── Resend Invite ─────────────────────────────────────────────────────────────
 
 export async function resendInvite(
   workspaceId: string,

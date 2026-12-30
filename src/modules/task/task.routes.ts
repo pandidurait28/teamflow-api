@@ -20,7 +20,6 @@ const router = Router({ mergeParams: true });
 
 router.use(authenticate);
 
-// list tasks
 router.get(
   "/",
   validate(projectTasksParamSchema, "params"),
@@ -28,7 +27,6 @@ router.get(
   asyncHandler(c.listTasks)
 );
 
-// create task
 router.post(
   "/",
   validate({ params: projectTasksParamSchema, body: createTaskSchema }),
@@ -36,7 +34,6 @@ router.post(
   asyncHandler(c.createTask)
 );
 
-// get task
 router.get(
   "/:taskId",
   validate(taskParamSchema, "params"),
@@ -44,7 +41,6 @@ router.get(
   asyncHandler(c.getTask)
 );
 
-// task history
 router.get(
   "/:taskId/history",
   validate(taskParamSchema, "params"),
@@ -52,7 +48,6 @@ router.get(
   asyncHandler(c.listTaskHistory)
 );
 
-// update task
 router.patch(
   "/:taskId",
   validate({ params: taskParamSchema, body: updateTaskSchema }),
@@ -60,7 +55,6 @@ router.patch(
   asyncHandler(c.updateTask)
 );
 
-// move task
 router.patch(
   "/:taskId/move",
   validate({ params: taskParamSchema, body: moveTaskSchema }),
@@ -76,7 +70,6 @@ router.patch(
   asyncHandler(c.planTask)
 );
 
-// delete task
 router.delete(
   "/:taskId",
   validate(taskParamSchema, "params"),

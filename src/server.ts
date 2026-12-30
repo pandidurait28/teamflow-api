@@ -8,7 +8,6 @@ const app = createApp();
 
 const startServer = async () => {
   try {
-    // Verify the database connection before starting the server
     const rows = await prisma.$queryRaw<{ now: Date }[]>`SELECT NOW() AS now`;
     console.log(`Database connected successfully at ${rows[0]?.now.toISOString()}`);
 

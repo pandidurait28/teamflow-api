@@ -30,7 +30,7 @@ export const registerSchema = z.object({
     .trim()
     .max(100, "Last name is too long")
     .optional()
-    .or(z.literal('')), // Fixes empty string validation errors from forms
+    .or(z.literal('')), // forms send "" for an empty field
 });
 
 export const loginSchema = z.object({

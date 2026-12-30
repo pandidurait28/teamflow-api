@@ -4,9 +4,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { ApiError } from "@/utils/ApiError";
 import { env } from "@/config/env";
 
-
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
-  // Errors we threw deliberately (route/controller/service layer)
+  // errors thrown on purpose by the services
   if (err instanceof ApiError) {
     return res.status(err.statusCode).json({
       error: {
@@ -17,7 +16,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     });
   }
 
-  //  Zod validation errors (thrown by route-level schema.parse() calls)
+  // validation errors from the validate middleware
   if (err instanceof ZodError) {
     const fields: Record<string, string> = {};
     for (const issue of err.issues) {
@@ -29,23 +28,22 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     });
   }
 
-  //  Known Prisma errors 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     switch (err.code) {
       case "P2002": {
-        // Unique constraint violation (e.g. email already exists)
+        // unique constraint, e.g. the email is taken
         const target = Array.isArray(err.meta?.target) ? err.meta?.target.join(", ") : String(err.meta?.target ?? "field");
         return res.status(409).json({
           error: { code: "CONFLICT", message: `A record with this ${target} already exists` },
         });
       }
       case "P2025":
-        // Record required for the operation was not found
+        // record not found
         return res.status(404).json({
           error: { code: "NOT_FOUND", message: "The requested resource was not found" },
         });
       case "P2003":
-        // Foreign key constraint failed
+        // foreign key constraint
         return res.status(422).json({
           error: { code: "INVALID_REFERENCE", message: "One or more referenced records do not exist" },
         });
@@ -54,7 +52,6 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     }
   }
 
-  // log server-side
   console.error(`[unhandled error] ${req.method} ${req.originalUrl}`, err);
   return res.status(500).json({
     error: {

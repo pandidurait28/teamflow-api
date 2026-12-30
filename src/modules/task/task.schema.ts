@@ -33,7 +33,6 @@ const storyPointsValidator = z
 
 const labelIdsValidator = z.array(uuid("labelId")).max(20, "A task can have at most 20 labels");
 
-// params
 export const projectTasksParamSchema = z.object({
   workspaceId: uuid("workspaceId"),
   projectId: uuid("projectId"),
@@ -48,7 +47,6 @@ export const taskParamSchema = z.object({
 export type ProjectTasksParam = z.infer<typeof projectTasksParamSchema>;
 export type TaskParam = z.infer<typeof taskParamSchema>;
 
-// create task
 export const createTaskSchema = z.object({
   columnId: uuid("columnId"),
   title: titleValidator,
@@ -65,7 +63,6 @@ export const createTaskSchema = z.object({
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
-// update task
 export const updateTaskSchema = z
   .object({
     title: titleValidator.optional(),

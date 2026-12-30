@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { PROJECT_KEY_PATTERN } from "@/modules/project/project-key";
 
-// project status values
 export const PROJECT_STATUSES = ["active", "on_hold", "completed"] as const;
 
 const uuid = (label: string) => z.string().uuid(`${label} must be a UUID`);
@@ -27,7 +26,6 @@ const colorValidator = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a hex value like #3b82f6");
 
-// params
 export const workspaceParamSchema = z.object({
   workspaceId: uuid("workspaceId"),
 });
@@ -61,7 +59,6 @@ export type ProjectMemberParam = z.infer<typeof projectMemberParamSchema>;
 export type LabelParam = z.infer<typeof labelParamSchema>;
 export type ColumnParam = z.infer<typeof columnParamSchema>;
 
-// list projects query
 export const listProjectsQuerySchema = z.object({
   archived: z
     .enum(["true", "false"])
@@ -71,7 +68,6 @@ export const listProjectsQuerySchema = z.object({
 
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;
 
-// create project
 export const createProjectSchema = z.object({
   name: nameValidator,
   // made from the name when left out
@@ -81,7 +77,6 @@ export const createProjectSchema = z.object({
 
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
-// update project
 export const updateProjectSchema = z
   .object({
     name: nameValidator.optional(),
@@ -96,14 +91,12 @@ export const updateProjectSchema = z
 
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
-// add project member
 export const addProjectMemberSchema = z.object({
   userId: uuid("userId"),
 });
 
 export type AddProjectMemberInput = z.infer<typeof addProjectMemberSchema>;
 
-// labels
 export const createLabelSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(50, "Name must be at most 50 characters"),
   color: colorValidator,
@@ -121,7 +114,6 @@ export const updateLabelSchema = z
 export type CreateLabelInput = z.infer<typeof createLabelSchema>;
 export type UpdateLabelInput = z.infer<typeof updateLabelSchema>;
 
-// columns
 export const createColumnSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(50, "Name must be at most 50 characters"),
   color: colorValidator.nullable().optional(),

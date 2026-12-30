@@ -9,7 +9,6 @@ import {
   PlanTaskInput,
 } from "@/modules/task/task.schema";
 
-// list tasks
 export async function listTasks(req: Request<ProjectTasksParam>, res: Response) {
   const tasks = await taskService.listTasks(
     req.params.workspaceId,
@@ -20,7 +19,6 @@ export async function listTasks(req: Request<ProjectTasksParam>, res: Response) 
   res.status(200).json(tasks);
 }
 
-// get task
 export async function getTask(req: Request<TaskParam>, res: Response) {
   const task = await taskService.getTask(
     req.params.workspaceId,
@@ -32,7 +30,6 @@ export async function getTask(req: Request<TaskParam>, res: Response) {
   res.status(200).json(task);
 }
 
-// task history
 export async function listTaskHistory(req: Request<TaskParam>, res: Response) {
   const history = await taskService.listTaskHistory(
     req.params.workspaceId,
@@ -44,7 +41,6 @@ export async function listTaskHistory(req: Request<TaskParam>, res: Response) {
   res.status(200).json(history);
 }
 
-// create task
 export async function createTask(
   req: Request<ProjectTasksParam, unknown, CreateTaskInput>,
   res: Response
@@ -59,7 +55,6 @@ export async function createTask(
   res.status(201).json(task);
 }
 
-// update task
 export async function updateTask(
   req: Request<TaskParam, unknown, UpdateTaskInput>,
   res: Response
@@ -75,7 +70,6 @@ export async function updateTask(
   res.status(200).json(task);
 }
 
-// move task
 export async function moveTask(
   req: Request<TaskParam, unknown, MoveTaskInput>,
   res: Response
@@ -91,7 +85,6 @@ export async function moveTask(
   res.status(200).json(task);
 }
 
-// plan task
 export async function planTask(
   req: Request<TaskParam, unknown, PlanTaskInput>,
   res: Response
@@ -107,7 +100,6 @@ export async function planTask(
   res.status(200).json(task);
 }
 
-// delete task
 export async function deleteTask(req: Request<TaskParam>, res: Response) {
   await taskService.deleteTask(
     req.params.workspaceId,

@@ -27,9 +27,6 @@ const router = Router({ mergeParams: true });
 
 router.use(authenticate);
 
-// projects
-
-// create project
 router.post(
     "/",
     validate({ params: workspaceParamSchema, body: createProjectSchema }),
@@ -37,7 +34,6 @@ router.post(
     asyncHandler(c.createProject)
 );
 
-// list projects
 router.get(
     "/",
     validate({ params: workspaceParamSchema, query: listProjectsQuerySchema }),
@@ -45,7 +41,6 @@ router.get(
     asyncHandler(c.listProjects)
 );
 
-// get project
 router.get(
     "/:projectId",
     validate(projectParamSchema, "params"),
@@ -53,7 +48,6 @@ router.get(
     asyncHandler(c.getProject)
 );
 
-// update project
 router.patch(
     "/:projectId",
     validate({ params: projectParamSchema, body: updateProjectSchema }),
@@ -61,15 +55,12 @@ router.patch(
     asyncHandler(c.updateProject)
 );
 
-// delete project
 router.delete(
     "/:projectId",
     validate(projectParamSchema, "params"),
     requirePermission(P.projectDelete),
     asyncHandler(c.deleteProject)
 );
-
-// project members
 
 router.get(
     "/:projectId/members",
@@ -92,8 +83,6 @@ router.delete(
     requireMember(),
     asyncHandler(c.removeProjectMember)
 );
-
-// labels
 
 router.get(
     "/:projectId/labels",
@@ -122,8 +111,6 @@ router.delete(
     requirePermission(P.labelManage),
     asyncHandler(c.deleteLabel)
 );
-
-// columns
 
 router.post(
     "/:projectId/columns",

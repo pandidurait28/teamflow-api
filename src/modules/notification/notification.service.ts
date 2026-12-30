@@ -81,7 +81,6 @@ export async function countUnread(userId: string) {
   return { count: await prisma.notification.count({ where: { userId, isRead: false } }) };
 }
 
-// mark one as read
 export async function markRead(userId: string, notificationId: string) {
   const { count } = await prisma.notification.updateMany({
     where: { notificationId, userId },
@@ -90,7 +89,6 @@ export async function markRead(userId: string, notificationId: string) {
   if (count === 0) throw ApiError.notFound("NOTIFICATION_NOT_FOUND", "Notification not found");
 }
 
-// mark all as read
 export async function markAllRead(userId: string) {
   await prisma.notification.updateMany({ where: { userId, isRead: false }, data: { isRead: true } });
 }

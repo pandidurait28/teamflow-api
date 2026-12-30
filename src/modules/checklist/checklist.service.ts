@@ -62,7 +62,6 @@ export async function listChecklists(ctx: TaskContext) {
   });
 }
 
-// create checklist
 export async function createChecklist(ctx: TaskContext, input: ChecklistInput) {
   await assertAccess(ctx);
   const stats = await prisma.checklist.aggregate({
@@ -79,7 +78,6 @@ export async function createChecklist(ctx: TaskContext, input: ChecklistInput) {
   });
 }
 
-// rename checklist
 export async function updateChecklist(ctx: TaskContext, checklistId: string, input: ChecklistInput) {
   await assertChecklist(ctx, checklistId);
   return prisma.checklist.update({ where: { checklistId }, data: input, select: checklistSelect });
@@ -108,7 +106,6 @@ export async function createItem(ctx: TaskContext, checklistId: string, input: C
   });
 }
 
-// rename or tick item
 export async function updateItem(
   ctx: TaskContext,
   checklistId: string,
@@ -123,7 +120,6 @@ export async function updateItem(
   });
 }
 
-// delete item
 export async function deleteItem(ctx: TaskContext, checklistId: string, itemId: string) {
   await assertItem(ctx, checklistId, itemId);
   await prisma.checklistItem.delete({ where: { checklistItemId: itemId } });

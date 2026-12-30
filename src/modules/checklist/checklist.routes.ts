@@ -20,8 +20,6 @@ const router = Router({ mergeParams: true });
 
 router.use(authenticate);
 
-// checklists
-
 router.get(
   "/",
   validate(taskParamSchema, "params"),
@@ -49,8 +47,6 @@ router.delete(
   requirePermission(P.taskUpdate),
   asyncHandler(c.deleteChecklist)
 );
-
-// items
 
 router.post(
   "/:checklistId/items",

@@ -70,7 +70,6 @@ export async function listSprints(ctx: SprintContext) {
   });
 }
 
-// create sprint
 export async function createSprint(ctx: SprintContext, input: CreateSprintInput) {
   await assertAccess(ctx);
   return prisma.$transaction(async (tx) => {

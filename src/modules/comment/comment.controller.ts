@@ -3,7 +3,6 @@ import * as commentService from "@/modules/comment/comment.service";
 import { TaskParam } from "@/modules/task/task.schema";
 import { CommentParam, CreateCommentInput, UpdateCommentInput } from "@/modules/comment/comment.schema";
 
-// list comments
 export async function listComments(req: Request<TaskParam>, res: Response) {
   const { workspaceId, projectId, taskId } = req.params;
   const comments = await commentService.listComments(
@@ -16,7 +15,6 @@ export async function listComments(req: Request<TaskParam>, res: Response) {
   res.status(200).json(comments);
 }
 
-// create comment
 export async function createComment(req: Request<TaskParam, unknown, CreateCommentInput>, res: Response) {
   const { workspaceId, projectId, taskId } = req.params;
   const comment = await commentService.createComment(
@@ -30,7 +28,6 @@ export async function createComment(req: Request<TaskParam, unknown, CreateComme
   res.status(201).json(comment);
 }
 
-// update comment
 export async function updateComment(
   req: Request<CommentParam, unknown, UpdateCommentInput>,
   res: Response
@@ -48,7 +45,6 @@ export async function updateComment(
   res.status(200).json(comment);
 }
 
-// delete comment
 export async function deleteComment(req: Request<CommentParam>, res: Response) {
   const { workspaceId, projectId, taskId, commentId } = req.params;
   await commentService.deleteComment(

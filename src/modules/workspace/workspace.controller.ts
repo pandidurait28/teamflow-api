@@ -14,7 +14,6 @@ import {
   MyInviteParam,
 } from "@/modules/workspace/workspace.schema";
 
-// slug available
 export async function slugAvailable(
   req: Request<unknown, unknown, unknown, SlugAvailableQuery>,
   res: Response
@@ -32,7 +31,6 @@ export async function invitePreview(
   res.status(200).json(result);
 }
 
-// create workspace
 export async function createWorkspace(
   req: Request<unknown, unknown, CreateWorkspaceInput>,
   res: Response
@@ -41,13 +39,11 @@ export async function createWorkspace(
   res.status(201).json(workspace);
 }
 
-// list my workspaces
 export async function listMyWorkspaces(req: Request, res: Response) {
   const workspaces = await workspaceService.listMyWorkspaces(req.user!.userId);
   res.status(200).json(workspaces);
 }
 
-// accept invite
 export async function acceptInvite(
   req: Request<unknown, unknown, AcceptInviteInput>,
   res: Response
@@ -68,7 +64,6 @@ export async function acceptInviteById(req: Request<MyInviteParam>, res: Respons
   res.status(200).json(result);
 }
 
-// get workspace
 export async function getWorkspace(
   req: Request<WorkspaceIdParam>,
   res: Response
@@ -80,7 +75,6 @@ export async function getWorkspace(
   res.status(200).json(result);
 }
 
-// update workspace
 export async function updateWorkspace(
   req: Request<WorkspaceIdParam, unknown, UpdateWorkspaceInput>,
   res: Response
@@ -93,7 +87,6 @@ export async function updateWorkspace(
   res.status(200).json(result);
 }
 
-// invite member
 export async function inviteMember(
   req: Request<{ workspaceId: string }, unknown, InviteMemberInput>,
   res: Response
@@ -107,7 +100,6 @@ export async function inviteMember(
   res.status(201).json(result);
 }
 
-// change member role
 export async function changeMemberRole(
   req: Request<{ workspaceId: string; userId: string }, unknown, ChangeRoleInput>,
   res: Response
@@ -122,7 +114,6 @@ export async function changeMemberRole(
   res.status(200).json(result);
 }
 
-// list members
 export async function listMembers(
   req: Request<WorkspaceIdParam>,
   res: Response
@@ -131,7 +122,6 @@ export async function listMembers(
   res.status(200).json(result);
 }
 
-// remove member
 export async function removeMember(
   req: Request<MemberParam>,
   res: Response
@@ -145,7 +135,6 @@ export async function removeMember(
   res.status(204).send();
 }
 
-// list invites
 export async function listInvites(
   req: Request<WorkspaceIdParam>,
   res: Response
@@ -154,7 +143,6 @@ export async function listInvites(
   res.status(200).json(result);
 }
 
-// revoke invite
 export async function revokeInvite(
   req: Request<InviteParam>,
   res: Response
@@ -167,7 +155,6 @@ export async function revokeInvite(
   res.status(204).send();
 }
 
-// resend invite
 export async function resendInvite(
   req: Request<InviteParam>,
   res: Response

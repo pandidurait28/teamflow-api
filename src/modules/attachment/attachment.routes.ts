@@ -13,7 +13,6 @@ const router = Router({ mergeParams: true });
 
 router.use(authenticate);
 
-// list attachments
 router.get(
   "/",
   validate(taskParamSchema, "params"),
@@ -29,7 +28,6 @@ router.post(
   asyncHandler(c.createTicket)
 );
 
-// create attachment
 router.post(
   "/",
   validate({ params: taskParamSchema, body: createAttachmentSchema }),

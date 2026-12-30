@@ -24,7 +24,6 @@ const slugValidator = z
     message: "This slug is reserved and cannot be used",
   });
 
-// Create workspace
 export const createWorkspaceSchema = z.object({
   name: z
     .string()
@@ -60,7 +59,6 @@ export const createWorkspaceSchema = z.object({
 
 export type CreateWorkspaceInput = z.infer<typeof createWorkspaceSchema>;
 
-// Update workspace
 export const updateWorkspaceSchema = z
   .object({
     name: z
@@ -100,7 +98,6 @@ export const updateWorkspaceSchema = z
 
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>;
 
-// Invite member
 export const inviteMemberSchema = z.object({
   email: z
     .string()
@@ -113,35 +110,30 @@ export const inviteMemberSchema = z.object({
 
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 
-// Accept invite
 export const acceptInviteSchema = z.object({
   token: z.string().min(1, "Invite token is required"),
 });
 
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
 
-// Change role
 export const changeRoleSchema = z.object({
   roleId: z.string().uuid("roleId must be a UUID"),
 });
 
 export type ChangeRoleInput = z.infer<typeof changeRoleSchema>;
 
-// Slug available query
 export const slugAvailableQuerySchema = z.object({
   slug: z.string().min(1),
 });
 
 export type SlugAvailableQuery = z.infer<typeof slugAvailableQuerySchema>;
 
-// Invite preview query
 export const invitePreviewQuerySchema = z.object({
   token: z.string().min(1, "token is required"),
 });
 
 export type InvitePreviewQuery = z.infer<typeof invitePreviewQuerySchema>;
 
-// Param schemas
 export const workspaceIdParamSchema = z.object({
   workspaceId: z.string().uuid("workspaceId must be a UUID"),
 });

@@ -1,6 +1,12 @@
 import "dotenv/config";
 import { z } from "zod";
 
+// z.coerce.boolean() treats the string "false" as true
+const booleanString = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -11,9 +17,12 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN_MINUTES: z.coerce.number().int().positive().default(15),
   JWT_REFRESH_EXPIRES_IN_DAYS: z.coerce.number().int().positive().default(30),
 
-  COOKIE_SECURE: z.coerce.boolean().default(false),
+  COOKIE_SECURE: booleanString,
   COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
-  COOKIE_DOMAIN: z.string().optional(),
+  COOKIE_DOMAIN: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
 
   SMTP_HOST: z.string().default("sandbox.smtp.mailtrap.io"),
   SMTP_PORT: z.coerce.number().int().positive().default(2525),
